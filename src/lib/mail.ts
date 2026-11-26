@@ -46,15 +46,20 @@ export function mailProblem(status: string | undefined, error?: string | null): 
   return "The email service could not send it.";
 }
 
-/** The newest email of a kind to each address, so pages can say whether it went out. */
-export async function latestMailStatus(emails: string[], subjectPrefix: string): Promise<Map<string, { status: string; error: string | null }>> {
-  const out = new Map<string, { status: string; error: string | null }>();
+/** Both welcome emails start like this: "Welcome to the family" (new member) and "Welcome to TeamPulse" (existing distributor). */
+export const WELCOME_SUBJECT = "Welcome to ";
+
+export type MailStatus = { status: string; error: string | null; at: Date };
+
+/** The newest email of a kind to each address, so pages can say whether it went out and when. */
+export async function latestMailStatus(emails: string[], subjectPrefix: string): Promise<Map<string, MailStatus>> {
+  const out = new Map<string, MailStatus>();
   if (!emails.length) return out;
-  const rows = await db()<{ to_email: string; status: string; error: string | null }[]>`
-    select distinct on (lower(to_email)) to_email, status, error from mail_log
+  const rows = await db()<{ to_email: string; status: string; error: string | null; created_at: Date }[]>`
+    select distinct on (lower(to_email)) to_email, status, error, created_at from mail_log
     where lower(to_email) in ${db()(emails.map((e) => e.toLowerCase()))} and subject like ${subjectPrefix + "%"}
     order by lower(to_email), created_at desc`;
-  for (const r of rows) out.set(r.to_email.toLowerCase(), { status: r.status, error: r.error });
+  for (const r of rows) out.set(r.to_email.toLowerCase(), { status: r.status, error: r.error, at: r.created_at });
   return out;
 }
 

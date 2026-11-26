@@ -5,15 +5,16 @@ import { scopeFor, teamMembers, userById } from "@/lib/users";
 import { firstName, pvText, rankName } from "@/lib/rules";
 import { downlineOf, monthStatus, statusText } from "@/lib/ranks";
 import { StatusPill } from "@/components/ui";
-import { dmy } from "@/lib/format";
+import { ago, dmy } from "@/lib/format";
 import { Avatar } from "@/components/Avatar";
-import { changeSponsor, deactivateMember, reactivateMember, removeMember, resendInvite } from "@/app/actions/team";
+import { changeSponsor, deactivateMember, reactivateMember, removeMember } from "@/app/actions/team";
 import { ActionForm } from "@/components/ActionForm";
 import { ResetPasswordButton } from "@/components/ResetPasswordButton";
 import { answersOf, summarize } from "@/lib/answers";
 import { rankHistory, monthStats } from "@/lib/stats";
 import { today } from "@/lib/clock";
-import { latestMailStatus, notDelivered } from "@/lib/mail";
+import { latestMailStatus, notDelivered, WELCOME_SUBJECT } from "@/lib/mail";
+import { ResendButton } from "@/components/ResendButton";
 import { MailNotice } from "@/components/MailNotice";
 import { CI, dmyDay, monthLabel, parseDay } from "@/lib/checkins";
 
@@ -30,7 +31,7 @@ export default async function Member({ params }: { params: Promise<{ id: string 
     m.status === "invited" ? Promise.resolve([]) : answersOf(m.id),
     rankHistory(m.id),
     teamMembers(viewer.teamId).then((people) => monthStats(viewer.teamId, people, T)).then((s) => s.get(m.id)),
-    viewer.role === "admin" && m.status === "invited" ? latestMailStatus([m.email], "Welcome to the family").then((r) => r.get(m.email.toLowerCase())) : Promise.resolve(undefined),
+    viewer.role === "admin" && m.status === "invited" ? latestMailStatus([m.email], WELCOME_SUBJECT).then((r) => r.get(m.email.toLowerCase())) : Promise.resolve(undefined),
   ]);
   if (m.id !== viewer.id && !scopeFor(viewer, all).some((x) => x.id === m.id)) notFound(); // outside the viewer's downline
   const sponsor = all.find((x) => x.id === m.sponsorId);
@@ -65,11 +66,12 @@ export default async function Member({ params }: { params: Promise<{ id: string 
         {m.bio && <p className="sub" style={{ marginTop: 14 }}>{m.bio}</p>}
         {admin && m.id !== viewer.id && (<>
           <div className="inline" style={{ marginTop: 18 }}>
-            {m.status === "invited" && <form action={resendInvite}><input type="hidden" name="id" value={m.id} /><button className="btn primary" type="submit">Resend welcome email</button></form>}
+            {m.status === "invited" && <ResendButton memberId={m.id} label="Resend welcome email" className="btn primary" />}
             {m.status === "active" && <ResetPasswordButton memberId={m.id} />}
             {m.role === "member" && m.status !== "inactive" && <form action={deactivateMember}><input type="hidden" name="id" value={m.id} /><button className="btn" type="submit">Make inactive</button></form>}
             {m.role === "member" && m.status === "inactive" && <form action={reactivateMember}><input type="hidden" name="id" value={m.id} /><button className="btn primary" type="submit">Make active again</button></form>}
           </div>
+          {m.status === "invited" && mail && !notDelivered(mail.status) && <p className="hint" style={{ marginTop: 8 }}>Welcome email last sent {ago(mail.at)}.</p>}
           {m.role === "member" && m.status !== "inactive" && <p className="hint" style={{ marginTop: 8 }}>Making someone inactive stops them signing in and from getting check-in emails. Nothing is deleted and you can bring them back.</p>}
           {m.role === "member" && m.status === "inactive" && <p className="hint" style={{ marginTop: 8 }}>This person cannot sign in and gets no check-in emails. Their records are kept.</p>}
         </>)}

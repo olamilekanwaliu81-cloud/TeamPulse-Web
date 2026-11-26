@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { userById } from "@/lib/users";
-import { latestMailStatus, notDelivered } from "@/lib/mail";
+import { latestMailStatus, notDelivered, WELCOME_SUBJECT } from "@/lib/mail";
 import { MailNotice } from "@/components/MailNotice";
 
 export const metadata = { title: "Member added" };
@@ -12,7 +12,7 @@ export default async function Added({ params }: { params: Promise<{ id: string }
   const { id } = await params;
   const m = /^[0-9a-f-]{36}$/.test(id) ? await userById(id) : null;
   if (!m || m.teamId !== u.teamId) notFound();
-  const mail = (await latestMailStatus([m.email], "Welcome to the family")).get(m.email.toLowerCase());
+  const mail = (await latestMailStatus([m.email], WELCOME_SUBJECT)).get(m.email.toLowerCase());
   const bad = notDelivered(mail?.status);
   return (
     <section className="card" style={{ maxWidth: 640 }}>

@@ -59,14 +59,19 @@ async function ownMember(leaderTeam: string, id: string) {
   return m && m.teamId === leaderTeam ? m : null;
 }
 
-export async function resendInvite(f: FormData) {
+/** Sends the welcome email again and says whether it went out, so the button is not pressed twice. */
+export async function resendInvite(_: FormState, f: FormData): Promise<FormState> {
   const leader = await requireAdmin();
   const m = await ownMember(leader.teamId, text(f, "id"));
-  if (m && m.status === "invited") {
-    const sponsor = (m.sponsorId && (await userById(m.sponsorId))) || leader;
-    await sendWelcomeEmail(m, sponsor);
+  if (!m || m.status !== "invited") {
+    revalidatePath("/", "layout");
+    return { error: "Not sent. This person is no longer waiting for an invite." };
   }
+  const sponsor = (m.sponsorId && (await userById(m.sponsorId))) || leader;
+  const sent = await sendWelcomeEmail(m, sponsor);
   revalidatePath("/", "layout");
+  if (notDelivered(sent.status)) return { error: `Not sent. ${mailProblem(sent.status, sent.error)}` };
+  return { ok: `Email sent to ${m.email}.` };
 }
 
 /**

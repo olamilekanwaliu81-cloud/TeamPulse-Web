@@ -12,10 +12,10 @@ import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/Icons";
 import { ColumnChart, Donut, PanelTitle, RankLadder, StatCard, StatusPill, WeekPanel, greeting } from "@/components/ui";
 import { KEY_COLOR } from "@/lib/calendar";
-import { resendInvite } from "@/app/actions/team";
+import { ResendButton } from "@/components/ResendButton";
 import { dismissals, monthAnswers, monthStats, recommendations } from "@/lib/stats";
 import { teamClaims } from "@/lib/claims";
-import { latestMailStatus, mailProblem, notDelivered } from "@/lib/mail";
+import { latestMailStatus, mailProblem, notDelivered, WELCOME_SUBJECT } from "@/lib/mail";
 import { confirmRank, dismissRank } from "@/app/actions/ranks";
 import { remindMember } from "@/app/actions/checkins";
 import { tallies, teamMail } from "@/lib/mail-stats";
@@ -66,7 +66,7 @@ export default async function Dashboard() {
   const unpaid = paidAnswers.filter((a) => a.answers.paid === false && a.occ === paidOcc.id);
 
   const mailTotals = tallies(mailItems)[0];
-  const [welcome, stats] = await Promise.all([latestMailStatus(invited.map((m) => m.email), "Welcome to the family"), monthStats(u.teamId, all, T)]);
+  const [welcome, stats] = await Promise.all([latestMailStatus(invited.map((m) => m.email), WELCOME_SUBJECT), monthStats(u.teamId, all, T)]);
   const unsent = invited.filter((m) => notDelivered(welcome.get(m.email.toLowerCase())?.status));
   const recs = await recommendations(u.teamId, all, stats);
   const claims = allClaims.filter((c) => c.state === "review" || c.state === "ready");
@@ -138,12 +138,14 @@ export default async function Dashboard() {
               )}
               {invited.length > 0 && (
                 <section className="card c4"><PanelTitle>Invited, no login yet</PanelTitle>
-                  <div className="rows">{invited.map((m) => (
+                  <div className="rows">{invited.map((m) => { const mail = welcome.get(m.email.toLowerCase()); return (
                     <div className="row" key={m.id}>
                       <div className="grow"><div className="name">{m.name}</div><div className="sub">Added {ago(m.joinedAt)} · {m.tpId}{m.firstPv != null ? ` · first order ${m.firstPv} PV` : ""}</div>
-                        {notDelivered(welcome.get(m.email.toLowerCase())?.status) && <div className="sub" style={{ color: "var(--bad)", fontWeight: 600 }}>Welcome email not delivered. Give them their ID yourself, or resend.</div>}</div>
-                      <form action={resendInvite}><input type="hidden" name="id" value={m.id} /><button className="btn sm" type="submit">Resend</button></form>
-                    </div>))}</div>
+                        {mail && (notDelivered(mail.status)
+                          ? <div className="sub" style={{ color: "var(--bad)", fontWeight: 600 }}>Welcome email not delivered. Give them their ID yourself, or resend.</div>
+                          : <div className="sub">Welcome email sent {ago(mail.at)}</div>)}</div>
+                      <ResendButton memberId={m.id} />
+                    </div>); })}</div>
                 </section>
               )}
             </div>
