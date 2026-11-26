@@ -37,6 +37,10 @@ export function db() {
   globalThis.__teampulseSql = withRetries(postgres(url, {
     prepare: false, // needed for Supabase's transaction pooler
     max: 5,
+    // Supabase's pooler can hang forever when several queries are stacked on one connection (pipelining),
+    // which stopped the dashboard from loading. One query per connection at a time; the rest wait their turn.
+    max_pipeline: 1,
+    query_timeout: 20, // seconds: a query that gets no answer fails, and the connection is replaced
     ssl: local ? false : "require",
     onnotice: () => {},
     connect_timeout: 15,
