@@ -9,6 +9,7 @@ import { logAudit, userById } from "@/lib/users";
 import { RANKS, validEmail, validNeoId, strongPassword, firstName } from "@/lib/rules";
 import { applicationById } from "@/lib/applications";
 import { mailProblem, notDelivered } from "@/lib/mail";
+import { sponsorProblem } from "@/lib/ranks";
 import { freshTpId, type FormState } from "./auth";
 import bcrypt from "bcryptjs";
 
@@ -134,6 +135,30 @@ export async function removeMember(_: FormState, f: FormData): Promise<FormState
   await logAudit(leader.teamId, leader.id, "member.removed", { tpId: m.tpId, downlineMoved: moved });
   revalidatePath("/", "layout");
   redirect("/team?removed=1");
+}
+
+/**
+ * The leader corrects who sponsored a member, for example after a mistake at setup. The member keeps their own
+ * downline, which moves with them. The team rows are locked while we check, so two changes cannot make a loop.
+ */
+export async function changeSponsor(_: FormState, f: FormData): Promise<FormState> {
+  const leader = await requireAdmin();
+  const m = await ownMember(leader.teamId, text(f, "id"));
+  if (!m || m.role !== "member") return { error: "That member was not found." };
+  const sponsorId = text(f, "sponsor");
+  const result = await db().begin(async (tx) => {
+    const rows = await tx<{ id: string; sponsor_id: string | null; status: string; name: string }[]>`
+      select id, sponsor_id, status, name from users where team_id = ${leader.teamId} for update`;
+    const problem = sponsorProblem(rows.map((r) => ({ id: r.id, sponsorId: r.sponsor_id, status: r.status })), m.id, sponsorId);
+    if (problem) return { error: problem };
+    await tx`update users set sponsor_id = ${sponsorId} where id = ${m.id} and team_id = ${leader.teamId}`;
+    await tx`update feed set by = ${sponsorId} where kind = 'join' and who = ${m.id} and team_id = ${leader.teamId}`; // the activity list names the right sponsor
+    return { from: rows.find((r) => r.id === m.id)!.sponsor_id, name: rows.find((r) => r.id === sponsorId)!.name };
+  });
+  if ("error" in result) return { error: result.error };
+  await logAudit(leader.teamId, leader.id, "member.sponsor_changed", { member: m.id, from: result.from, to: sponsorId });
+  revalidatePath("/", "layout");
+  return { ok: `Saved. ${result.name} is now ${firstName(m.name)}'s sponsor.` };
 }
 
 /** The leader stops an inactive member signing in. Nothing is deleted, and it can be undone. */

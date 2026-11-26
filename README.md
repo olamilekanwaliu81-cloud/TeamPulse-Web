@@ -103,3 +103,7 @@ The 14th check-in records what a member **plans** to do (PPV and QPV). A plan ne
 stays pending. On the **28th** every member gets a personal question ("Have you done the 250 PPV you planned?") and, the same day,
 the same for QPV. Yes records the planned number; No asks for the number they really did. Only these confirmed numbers feed ranks,
 qualification, system QPV and the dashboard. The windows never run past the last day of the month. Needs migration `007`.
+
+## Correcting a sponsor
+On a member's page the team leader sees who sponsored them and who they sponsor, and can choose the correct sponsor. The member's
+downline moves with them. Nobody can be moved under themselves, their own downline or an inactive person. Each change is logged.

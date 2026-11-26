@@ -2,12 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { scopeFor, teamMembers, userById } from "@/lib/users";
-import { pvText, rankName } from "@/lib/rules";
-import { monthStatus, statusText } from "@/lib/ranks";
+import { firstName, pvText, rankName } from "@/lib/rules";
+import { downlineOf, monthStatus, statusText } from "@/lib/ranks";
 import { StatusPill } from "@/components/ui";
 import { dmy } from "@/lib/format";
 import { Avatar } from "@/components/Avatar";
-import { deactivateMember, reactivateMember, removeMember, resendInvite } from "@/app/actions/team";
+import { changeSponsor, deactivateMember, reactivateMember, removeMember, resendInvite } from "@/app/actions/team";
 import { ActionForm } from "@/components/ActionForm";
 import { ResetPasswordButton } from "@/components/ResetPasswordButton";
 import { answersOf, summarize } from "@/lib/answers";
@@ -35,6 +35,11 @@ export default async function Member({ params }: { params: Promise<{ id: string 
   if (m.id !== viewer.id && !scopeFor(viewer, all).some((x) => x.id === m.id)) notFound(); // outside the viewer's downline
   const sponsor = all.find((x) => x.id === m.sponsorId);
   const admin = viewer.role === "admin";
+  const direct = all.filter((x) => x.sponsorId === m.id);
+  const below = downlineOf(all, m.id);
+  // Who may sponsor them: anyone in the team except themselves, their own downline and inactive people (the current sponsor stays listed).
+  const choices = all.filter((x) => x.id !== m.id && !below.has(x.id) && (x.status !== "inactive" || x.id === m.sponsorId))
+    .sort((a, b) => a.name.localeCompare(b.name));
   return (
     <>
       <div className="head"><div><h2>{m.name}</h2><p className="sub" style={{ margin: "2px 0 0" }}>{rankName(m.rank)} · {m.status === "invited" ? "Invited, no login yet" : m.status === "inactive" ? "Inactive" : "Active"}</p></div>
@@ -69,6 +74,24 @@ export default async function Member({ params }: { params: Promise<{ id: string 
           {m.role === "member" && m.status === "inactive" && <p className="hint" style={{ marginTop: 8 }}>This person cannot sign in and gets no check-in emails. Their records are kept.</p>}
         </>)}
       </section>
+      {admin && m.id !== viewer.id && m.role === "member" && (
+        <section className="card" style={{ marginTop: 16, maxWidth: 720 }}>
+          <h3>Sponsor and downline</h3>
+          <p className="sub">{sponsor ? <>Sponsored by <b>{sponsor.name}</b>.</> : "No sponsor is set."} {direct.length ? `${firstName(m.name)} sponsors ${direct.length} ${direct.length > 1 ? "people" : "person"} directly (${below.size} in the whole downline):` : `${firstName(m.name)} has not sponsored anyone yet.`}</p>
+          {direct.length > 0 && <div className="rows" style={{ marginBottom: 14 }}>{direct.map((x) => (
+            <div className="row" key={x.id}><div className="grow"><Link href={`/team/${x.id}`}><b>{x.name}</b></Link><div className="sub mono">{x.tpId}</div></div>
+              <Link className="btn sm" href={`/team/${x.id}`}>Open</Link></div>))}</div>}
+          <ActionForm action={changeSponsor} submit="Change sponsor" secondary>
+            <input type="hidden" name="id" value={m.id} />
+            <div className="field"><label htmlFor="sp-s">Correct sponsor</label>
+              <select id="sp-s" key={m.sponsorId ?? ""} name="sponsor" defaultValue={m.sponsorId ?? ""}>
+                {!m.sponsorId && <option value="">Choose a sponsor</option>}
+                {choices.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.tpId}{x.role === "admin" ? " · team leader" : x.status === "inactive" ? " · inactive" : ""}</option>)}
+              </select>
+              <span className="hint">Use this to fix a mistake. {below.size > 0 ? "Their downline moves with them. " : ""}The network tree and team QPV update straight away.</span></div>
+          </ActionForm>
+        </section>
+      )}
       {admin && m.id !== viewer.id && m.role === "member" && (
         <section className="card" style={{ marginTop: 16, maxWidth: 720 }}>
           <h3>Remove from the team</h3>

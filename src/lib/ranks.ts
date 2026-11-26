@@ -56,6 +56,30 @@ export function systemQpv(people: Person[], ppv: Map<string, number>, qualified?
   return out;
 }
 
+type Link = { id: string; sponsorId: string | null };
+
+/** Everyone under a person: the people they sponsored, the people those sponsored, and so on. */
+export function downlineOf(people: Link[], id: string): Set<string> {
+  const out = new Set<string>();
+  const walk = (s: string) => { for (const p of people) if (p.sponsorId === s && p.id !== id && !out.has(p.id)) { out.add(p.id); walk(p.id); } };
+  walk(id);
+  return out;
+}
+
+/**
+ * Why `sponsorId` cannot sponsor `memberId`, or null when the change is fine. A person cannot sponsor themselves,
+ * nobody from their own downline can sponsor them (the tree would loop), and an inactive person takes no one new.
+ */
+export function sponsorProblem(people: (Link & { status: string })[], memberId: string, sponsorId: string): string | null {
+  const member = people.find((p) => p.id === memberId), sponsor = people.find((p) => p.id === sponsorId);
+  if (!member || !sponsor) return "Choose a sponsor from your team.";
+  if (sponsorId === memberId) return "A person cannot sponsor themselves.";
+  if (member.sponsorId === sponsorId) return "That person is already their sponsor.";
+  if (sponsor.status === "inactive") return "That person is inactive. Choose an active or invited sponsor.";
+  if (downlineOf(people, memberId).has(sponsorId)) return "That person is in their downline. Move that person to another sponsor first.";
+  return null;
+}
+
 export const nextRank = (rank: number) => (rank < RANKS.length - 1 ? RANKS[rank + 1] : null);
 
 /** Sales Volume Bonus chart from the NeoLife compensation plan: monthly QPV needed for each rate. */

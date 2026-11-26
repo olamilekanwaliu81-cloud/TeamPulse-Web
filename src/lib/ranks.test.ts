@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectiveSponsors, monthStatus, recommend, statusText, svbRate, systemQpv } from "./ranks";
+import { effectiveSponsors, monthStatus, recommend, statusText, svbRate, systemQpv, downlineOf, sponsorProblem } from "./ranks";
 
 const m = (o: Partial<Parameters<typeof recommend>[0]> = {}) => ({ role: "member", status: "active", rank: 0, ppv: 136, qpv: 600, ...o });
 
@@ -131,5 +131,28 @@ describe("a month without PPV moves the team up", () => {
     expect(q.get("c")).toBe(40); // d moved up to b
     expect(q.get("b")).toBe(150 + 40 + 120 + 100); // b still counts everyone below
     expect(systemQpv(people, ppv).get("c")).toBe(160); // without the rule, c counts d
+  });
+});
+
+describe("changing a sponsor", () => {
+  const p = (id: string, sponsorId: string | null, status = "active") => ({ id, sponsorId, status });
+  // L > A > B > C, and D under L, I (inactive) under L
+  const team = [p("L", null), p("A", "L"), p("B", "A"), p("C", "B"), p("D", "L"), p("I", "L", "inactive")];
+  it("lists everyone under a person", () => {
+    expect([...downlineOf(team, "A")].sort()).toEqual(["B", "C"]);
+    expect(downlineOf(team, "C").size).toBe(0);
+  });
+  it("allows a correction, including moving someone up or sideways", () => {
+    expect(sponsorProblem(team, "C", "D")).toBeNull();
+    expect(sponsorProblem(team, "B", "L")).toBeNull();
+    expect(sponsorProblem(team, "A", "D")).toBeNull();
+  });
+  it("refuses loops, self, no change, inactive and strangers", () => {
+    expect(sponsorProblem(team, "A", "C")).toContain("downline");
+    expect(sponsorProblem(team, "A", "A")).toContain("themselves");
+    expect(sponsorProblem(team, "A", "L")).toContain("already");
+    expect(sponsorProblem(team, "A", "I")).toContain("inactive");
+    expect(sponsorProblem(team, "A", "X")).toContain("your team");
+    expect(sponsorProblem(team, "A", "")).toContain("your team");
   });
 });
