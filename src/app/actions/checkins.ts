@@ -7,6 +7,7 @@ import { today } from "@/lib/clock";
 import { pledgeOf, saveAnswer } from "@/lib/answers";
 import { CONFIRM_OF, isConfirm, isKey, stateOf, type Key } from "@/lib/checkins";
 import { nudge } from "@/lib/reminders";
+import { mailProblem } from "@/lib/mail";
 import { userById } from "@/lib/users";
 import type { FormState } from "./auth";
 
@@ -83,9 +84,21 @@ export async function saveCheckin(_: FormState, f: FormData): Promise<FormState>
   return { ok: key === "ppv" ? "Saved as your plan. It counts only after you confirm it on the 28th." : isConfirm(key) ? `Saved. ${p.answers.actual} ${CONFIRM_OF[key].toUpperCase()} is recorded for this month.` : "Saved." };
 }
 
-export async function remindMember(f: FormData) {
+/** Reminds one member and says what happened, so the leader knows whether an email went out. */
+export async function remindMember(_: FormState, f: FormData): Promise<FormState> {
   const leader = await requireAdmin();
   const m = await userById(String(f.get("id") ?? ""));
-  if (m && m.teamId === leader.teamId && m.status === "active") await nudge(m, await today(), leader.name);
+  if (!m || m.teamId !== leader.teamId || m.status !== "active") {
+    revalidatePath("/dashboard");
+    return { error: "Not sent. This person is not an active member." };
+  }
+  const r = await nudge(m, await today(), leader.name);
   revalidatePath("/dashboard");
+  if (r.failed) {
+    const why = mailProblem(r.failure?.status, r.failure?.error);
+    return { error: r.sent ? `${r.sent} sent, ${r.failed} not sent. ${why}` : `Not sent. ${why}` };
+  }
+  if (r.sent) return { ok: `${r.sent === 1 ? "Reminder" : `${r.sent} reminder emails`} sent to ${m.email}.` };
+  if (r.already) return { ok: "Already reminded today. Nothing new was sent." };
+  return { error: "Nothing sent. They have no unanswered question open today." };
 }

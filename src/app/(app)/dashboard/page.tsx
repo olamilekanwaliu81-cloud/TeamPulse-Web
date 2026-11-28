@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { TZ, realToday, today } from "@/lib/clock";
 import { answeredSets, dropOf, teamAnswers } from "@/lib/answers";
-import { CI, dmyDay, monthLabel, monthOccs, parseDay, ymd } from "@/lib/checkins";
+import { CI, dmyDay, monthLabel, monthOccs, openToday, parseDay, ymd } from "@/lib/checkins";
 import { teamMembers, teamName } from "@/lib/users";
 import { RANKS, firstName, pvText, rankName } from "@/lib/rules";
 import { monthStatus } from "@/lib/ranks";
@@ -18,6 +18,8 @@ import { teamClaims } from "@/lib/claims";
 import { latestMailStatus, mailProblem, notDelivered, WELCOME_SUBJECT } from "@/lib/mail";
 import { confirmRank, dismissRank } from "@/app/actions/ranks";
 import { remindMember } from "@/app/actions/checkins";
+import { SendButton } from "@/components/SendButton";
+import { nudgeKind } from "@/lib/reminders";
 import { tallies, teamMail } from "@/lib/mail-stats";
 import { pct as pctOf } from "@/lib/mail-kinds";
 
@@ -31,8 +33,9 @@ export default async function Dashboard() {
   const { y, m: mo } = parseDay(T);
   const occs = monthOccs(T), due = occs.filter((o) => o.open <= T);
   const paidOcc = occs.find((o) => o.key === "paid")!;
-  const [all, team, done, earn, counts, paidAnswers, mailItems, allClaims, feed] = await Promise.all([
-    teamMembers(u.teamId), teamName(u.teamId), answeredSets(u.teamId, occs.map((o) => o.id)),
+  const openNow = openToday(T).map((o) => o.id); // a question from last month can still be open
+  const [all, team, done, earn, counts, paidAnswers, mailItems, allClaims, feed, nudges] = await Promise.all([
+    teamMembers(u.teamId), teamName(u.teamId), answeredSets(u.teamId, [...new Set([...occs.map((o) => o.id), ...openNow])]),
     teamAnswers(u.teamId, "earn", ymd(y, mo - 4, 1)),
     db()<{ month: string; n: string }[]>`
       select month::text as month, count(*) as n from checkin_answers where team_id = ${u.teamId} and month >= ${ymd(y, mo - 4, 1)} group by month`,
@@ -40,6 +43,8 @@ export default async function Dashboard() {
     teamMail(u.teamId, 30), teamClaims(u.teamId),
     db()<{ id: string; kind: string; who: string; by: string | null; data: { to?: number }; created_at: Date }[]>`
       select id, kind, who, by, data, created_at from feed where team_id = ${u.teamId} order by created_at desc limit 6`,
+    db()<{ user_id: string; occ: string }[]>`
+      select c.user_id, c.occ from checkin_mail c join users m on m.id = c.user_id where m.team_id = ${u.teamId} and c.kind = ${nudgeKind(T)}`,
     monthAnswers(u.teamId, T), dismissals(u.teamId), // started now; read further down
   ]);
   const members = all.filter((m) => m.id !== u.id);
@@ -53,6 +58,7 @@ export default async function Dashboard() {
   const slots = active.reduce((s, m) => s + dueOf(m).length, 0), got = [...per.values()].reduce((a, b) => a + b, 0);
   const pct = slots ? Math.round((got / slots) * 100) : 0;
   const late = active.filter((m) => (per.get(m.id) ?? 0) < dueOf(m).length);
+  const reminded = new Set(nudges.map((n) => `${n.user_id}:${n.occ}`));
 
   const income = Array.from({ length: 5 }, (_, i) => {
     const d = new Date(Date.UTC(y, mo - 4 + i, 1)), key = ymd(d.getUTCFullYear(), d.getUTCMonth(), 1);
@@ -199,11 +205,15 @@ export default async function Dashboard() {
             <section className="card c4"><PanelTitle>Not fully replied</PanelTitle>
               {!due.length ? <p className="sub">The first question of the month opens on {dmyDay(occs[0].open)}.</p>
                 : late.length ? (
-                <div className="rows">{late.map((m) => (
-                  <div className="row" key={m.id}>
-                    <div className="grow"><div className="name">{m.name}</div><div className="sub">{per.get(m.id) === 0 ? "No answers yet" : `${per.get(m.id)} of ${dueOf(m).length} answered`}</div></div>
-                    <form action={remindMember}><input type="hidden" name="id" value={m.id} /><button className="btn sm" type="submit">Remind</button></form>
-                  </div>))}</div>
+                <div className="rows">{late.map((m) => {
+                  const waiting = openNow.filter((id) => !done.get(m.id)?.has(id)); // what a reminder would be about
+                  const isReminded = waiting.length > 0 && waiting.every((id) => reminded.has(`${m.id}:${id}`));
+                  return (
+                    <div className="row" key={m.id}>
+                      <div className="grow"><div className="name">{m.name}</div><div className="sub">{per.get(m.id) === 0 ? "No answers yet" : `${per.get(m.id)} of ${dueOf(m).length} answered`}{isReminded ? " · reminded today" : ""}</div></div>
+                      {waiting.length ? <SendButton action={remindMember} memberId={m.id} label="Remind" sentLabel="Reminded ✓" done={isReminded} />
+                        : <span className="hint">Nothing open to remind</span>}
+                    </div>); })}</div>
               ) : <p className="sub">Everyone has replied.</p>}
             </section>
             <section className="card c4"><PanelTitle href="/emails" link="Details">Email activity · 30 days</PanelTitle>
