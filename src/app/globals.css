@@ -463,3 +463,19 @@ input,select,textarea{text-overflow:ellipsis}
 .legal ul{padding-left:1.2em;display:grid;gap:6px}
 .legal .sub{color:var(--muted)}
 .legal-back{margin-top:32px}
+
+/* Records: every answer, month by month */
+.rec{max-width:780px;display:grid;gap:16px}
+.rec-bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;justify-content:space-between;max-width:780px}
+.rec-bar .inline{gap:8px}
+.rec-item{padding:12px 0;border-top:1px solid var(--line)}
+.rec-item:first-of-type{border-top:0;padding-top:4px}
+.rec-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.rec-lines{margin:8px 0 0;display:grid;gap:5px}
+.rec-lines>div{display:grid;grid-template-columns:minmax(120px,230px) 1fr;gap:2px 14px}
+.rec-lines dt{color:var(--muted);font-size:.88rem}
+.rec-lines dd{margin:0;font-weight:500}
+.rec-lines ul{margin:0;padding-left:18px}
+.paidrow{display:flex;flex-wrap:wrap;gap:8px}
+.paidchip{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:8px 12px;background:var(--surface2);border-radius:12px}
+@media (max-width:560px){.rec-lines>div{grid-template-columns:1fr}}

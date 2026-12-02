@@ -7,6 +7,8 @@ import { CI, CONFIRM_OF, KEYS, OPEN_BEFORE, CLOSE_AFTER, confirmCopy, dmyDay, is
 import { firstName } from "@/lib/rules";
 import { ActionForm } from "@/components/ActionForm";
 import { ConfirmFields, EarnFields, PpvFields, PlanFields } from "@/components/CheckinFields";
+import { LineList } from "@/components/RecordView";
+import { detailsOf } from "@/lib/record";
 import { saveCheckin } from "@/app/actions/checkins";
 import Link from "next/link";
 
@@ -31,7 +33,7 @@ export default async function Checkins({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <div className="head"><div><h2>Check-ins</h2><p className="sub" style={{ margin: "2px 0 0" }}>Each question opens {OPEN_BEFORE} days before its date and closes {CLOSE_AFTER} days after.</p></div></div>
+      <div className="head"><div><h2>Check-ins</h2><p className="sub" style={{ margin: "2px 0 0" }}>Each question opens {OPEN_BEFORE} days before its date and closes {CLOSE_AFTER} days after.</p></div><Link className="btn" href="/records">My records and PDF</Link></div>
       <div className="ci-layout">
         <div className="ci-list">
           {KEYS.map((k) => {
@@ -54,6 +56,13 @@ export default async function Checkins({ searchParams }: { searchParams: Promise
               <div className="subj">{c.title} is not open yet</div>
               <p>This check-in opens on <b>{dmyDay(st.next.open)}</b>{st.next.open === st.next.date ? ` (the ${c.day})` : `, ${OPEN_BEFORE} days before the ${c.day}`}. You can answer until <b>{dmyDay(st.next.close)}</b>{c.monthEnd ? ", the end of the month" : `, ${CLOSE_AFTER} days after`}.</p>
               {lastMissed && st.last && <p style={{ color: "var(--bad)" }}>The last one ({dmyDay(st.last.date)}) closed on {dmyDay(st.last.close)} without an answer.</p>}
+              {st.last && byOcc.get(st.last.id) && (
+                <>
+                  <h3 style={{ margin: "16px 0 4px" }}>Your last answer</h3>
+                  <p className="sub" style={{ margin: 0 }}>For the {dmyDay(st.last.date)}, sent {dmyDay(byOcc.get(st.last.id)!.answeredAt.toISOString().slice(0, 10))}. <Link href="/records">See all my records</Link></p>
+                  <LineList lines={detailsOf(byOcc.get(st.last.id)!)} />
+                </>
+              )}
             </div>
           ) : (
             <>

@@ -107,3 +107,11 @@ qualification, system QPV and the dashboard. The windows never run past the last
 ## Correcting a sponsor
 On a member's page the team leader sees who sponsored them and who they sponsor, and can choose the correct sponsor. The member's
 downline moves with them. Nobody can be moved under themselves, their own downline or an inactive person. Each change is logged.
+
+## Records and PDF downloads
+Every check-in answer is kept, and nothing is hidden by time. A member opens **My records** to see everything they have sent, month by
+month: goals in full, PPV and QPV, earnings and orders, sign-ups, and a "Monthly responsibility" strip (paid, not paid, no answer).
+A question that closed without an answer shows as missed. They choose the last 3, 6 or 12 months or everything, and **Download PDF**.
+The team leader sees the same for any member (Team, then the member, "Check-in record") and a **Records** page with one month at a time,
+question by question, for the whole team, which can also be downloaded as one PDF. PDFs come from `/records/pdf` (own record, a person
+the viewer may see, or `?month=YYYY-MM-01` for the team leader). The logic lives in `src/lib/record.ts` (tested) and `src/lib/pdf.ts`.

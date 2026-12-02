@@ -54,8 +54,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
 
   const nav: NavItem[] = u.role === "admin"
-    ? [{ href: "/dashboard", label: "Dashboard", icon: "dashboard" }, { href: "/team", label: "Team", icon: "team" }, { href: "/signups", label: "Sign-ups", icon: "signups", badge: claims.length + apps.length }, { href: "/profile", label: "Settings", icon: "profile" }]
-    : [{ href: "/home", label: "Home", icon: "dashboard" }, { href: "/checkins", label: "Check-ins", icon: "checkins" }, { href: "/signups", label: "Report a sign-up", icon: "signups" }, ...(u.rank >= 2 ? [{ href: "/team", label: "My team", icon: "team" } as NavItem] : []), { href: "/profile", label: "My profile", icon: "profile" }];
+    ? [{ href: "/dashboard", label: "Dashboard", icon: "dashboard" }, { href: "/team", label: "Team", icon: "team" }, { href: "/records", label: "Records", icon: "checkins" }, { href: "/signups", label: "Sign-ups", icon: "signups", badge: claims.length + apps.length }, { href: "/profile", label: "Settings", icon: "profile" }]
+    : [{ href: "/home", label: "Home", icon: "dashboard" }, { href: "/checkins", label: "Check-ins", icon: "checkins" }, { href: "/records", label: "My records", icon: "checkins" }, { href: "/signups", label: "Report a sign-up", icon: "signups" }, ...(u.rank >= 2 ? [{ href: "/team", label: "My team", icon: "team" } as NavItem] : []), { href: "/profile", label: "My profile", icon: "profile" }];
 
   const canSearch = u.role === "admin" || u.rank >= 2;
   const { y, m } = parseDay(T);

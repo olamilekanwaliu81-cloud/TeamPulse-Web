@@ -10,17 +10,19 @@ import { Avatar } from "@/components/Avatar";
 import { changeSponsor, deactivateMember, reactivateMember, removeMember } from "@/app/actions/team";
 import { ActionForm } from "@/components/ActionForm";
 import { ResetPasswordButton } from "@/components/ResetPasswordButton";
-import { answersOf, summarize } from "@/lib/answers";
+import { answersOf } from "@/lib/answers";
+import { buildRecord, parseRange, rangeStart } from "@/lib/record";
+import { RangeBar, RecordView } from "@/components/RecordView";
 import { rankHistory, monthStats } from "@/lib/stats";
-import { today } from "@/lib/clock";
+import { realToday, today } from "@/lib/clock";
 import { latestMailStatus, notDelivered, WELCOME_SUBJECT } from "@/lib/mail";
 import { ResendButton } from "@/components/ResendButton";
 import { MailNotice } from "@/components/MailNotice";
-import { CI, dmyDay, monthLabel, parseDay } from "@/lib/checkins";
 
-export default async function Member({ params }: { params: Promise<{ id: string }> }) {
+export default async function Member({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ range?: string }> }) {
   const viewer = await requireUser();
   const { id } = await params;
+  const range = parseRange((await searchParams).range);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const m = await userById(id);
   if (!m || m.teamId !== viewer.teamId) notFound();
@@ -109,16 +111,14 @@ export default async function Member({ params }: { params: Promise<{ id: string 
         <h3>Rank history</h3>
         {ranks.length === 0 ? <p className="sub">No rank changes yet.</p> : <div className="rows">{ranks.map((r) => <div className="row" key={r.id}><div className="grow">{rankName(r.from)} to <b>{rankName(r.to)}</b></div><span className="sub">{dmy(r.at)}</span></div>)}</div>}
       </section>
-      <section className="card" style={{ marginTop: 16, maxWidth: 720 }}>
-        <h3>Check-in answers</h3>
-        {history.length === 0 ? <p className="sub">No answers yet.</p> : history.map((a) => (
-          <div className="row" key={a.occ} style={{ alignItems: "flex-start" }}>
-            <div className="grow"><div className="name">{CI[a.key].title} <span className="sub">· {monthLabel(parseDay(a.month).y, parseDay(a.month).m)} {parseDay(a.month).y}</span></div>
-              <div className="sub">{summarize(a)}</div></div>
-            <span className="sub">{dmyDay(a.answeredAt.toISOString().slice(0, 10))}</span>
-          </div>
-        ))}
-      </section>
+      <div id="record" style={{ marginTop: 24 }}>
+        <div className="head"><div><h3 style={{ margin: 0 }}>Check-in record</h3><p className="sub" style={{ margin: "2px 0 0" }}>{m.status === "invited" ? "They have not logged in yet, so there is nothing to show." : `Every answer ${firstName(m.name)} has sent, month by month, with what was missed.`}</p></div>
+          {m.status !== "invited" && <a className="btn primary" href={`/records/pdf?user=${m.id}&range=${range}`} download>Download PDF</a>}</div>
+        {m.status !== "invited" && (<>
+          <div className="rec-bar" style={{ margin: "12px 0 16px" }}><RangeBar base={`/team/${m.id}`} current={range} extra="#record" /></div>
+          <RecordView months={buildRecord(history, { joined: realToday(m.joinedAt), today: T, from: rangeStart(range, T, realToday(m.joinedAt), history) })} />
+        </>)}
+      </div>
     </>
   );
 }

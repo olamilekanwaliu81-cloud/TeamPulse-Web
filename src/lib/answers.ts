@@ -30,6 +30,13 @@ export const teamAnswers = cache(async (teamId: string, key: Key, fromMonth: Day
   return rows.map((r) => ({ ...toAnswer(r), userId: r.user_id }));
 });
 
+/** Everyone's answers for one month, for the team leader's month view and the team PDF. */
+export async function teamMonthAnswers(teamId: string, month: Day): Promise<(Answer & { userId: string })[]> {
+  const rows = await db()<Row[]>`select occ, key, month::text as month, answers, answered_at, user_id from checkin_answers
+    where team_id = ${teamId} and month = ${month}`;
+  return rows.map((r) => ({ ...toAnswer(r), userId: r.user_id }));
+}
+
 /** Several kinds of answer for one month in ONE query (a page used to ask once per kind). */
 export async function teamAnswersMany(teamId: string, keys: readonly Key[], fromMonth: Day): Promise<(Answer & { userId: string })[]> {
   const rows = await db()<Row[]>`select occ, key, month::text as month, answers, answered_at, user_id from checkin_answers
