@@ -34,3 +34,9 @@ describe("mail kinds", () => {
     expect(pct(0, 0)).toBe("—");
   });
 });
+
+it("counts every plan email as the yearly plan", () => {
+  for (const s of ["Your 2027 plan: you have downloaded it", "Your 2027 plan is due today", "Reminder: upload your 2027 goals", "Last reminder: your 2027 goals", "Your 2027 goals are saved", "Your goal for January 2027"])
+    expect(kindOf(s)).toBe("Yearly plan");
+  expect(kindOf("Reminder: My plan")).toBe("Check-in reminders");
+});

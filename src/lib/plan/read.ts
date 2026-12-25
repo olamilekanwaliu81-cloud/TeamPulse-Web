@@ -1,0 +1,47 @@
+// Reads the boxes of a filled planner. The planner's boxes are named f1 to f221, in page order.
+import { PDFDocument, PDFTextField } from "pdf-lib";
+import { levelOf, num, type Goals } from "./goals";
+
+export async function goalsFromPdf(bytes: Uint8Array): Promise<Goals> {
+  let fields: Map<number, string>;
+  try {
+    const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+    fields = new Map();
+    for (const f of doc.getForm().getFields()) {
+      const m = /^f(\d+)$/.exec(f.getName());
+      if (!m || !(f instanceof PDFTextField)) continue;
+      let v = "";
+      try { v = (f.getText() ?? "").trim(); } catch { /* a box this library cannot read is treated as empty */ }
+      if (v) fields.set(Number(m[1]), v.slice(0, 600));
+    }
+  } catch {
+    return {}; // not a PDF we can open: the member types the goals instead
+  }
+  return goalsFromFields(fields);
+}
+
+export function goalsFromFields(f: Map<number, string>): Goals {
+  const s = (i: number) => f.get(i);
+  const x = (i: number) => num(f.get(i));
+  const g: Goals = {
+    levelNow: levelOf(s(2)), levelWant: levelOf(s(3)) ?? levelOf(s(21)),
+    avgEarnings: x(7), avgQpv: x(8), holdback: s(12), why: s(13),
+    goalEarnings: x(22), goalQpv: x(23), goalTeam: x(24),
+    dailyProspects: x(185), dailyFollowups: x(186), dailySupport: x(187),
+    spending: x(213), savings: x(214), business: x(215), family: x(216),
+    commitment: s(218), firstAction: s(221),
+  };
+  // Part 4: five boxes per row (personal, team, QPV, actual recruits, actual QPV), three months then a total.
+  const months = Array.from({ length: 12 }, (_, m) => {
+    const start = 26 + (m + Math.floor(m / 3)) * 5;
+    return { personal: x(start), team: x(start + 1), qpv: x(start + 2) };
+  });
+  if (months.some((m) => m.personal !== undefined || m.team !== undefined || m.qpv !== undefined)) g.months = months;
+  const quarters = [132, 135, 138, 141].map((i) => s(i) ?? "");
+  if (quarters.some(Boolean)) g.quarters = quarters;
+  const develop = [142, 147, 152, 157, 162, 167].map((i) => s(i)).filter((v): v is string => !!v);
+  if (develop.length) g.develop = develop;
+  const channels = [172, 174, 176, 178, 180, 182].filter((i) => s(i)).length;
+  if (channels) g.channels = channels;
+  return Object.fromEntries(Object.entries(g).filter(([, v]) => v !== undefined)) as Goals;
+}
