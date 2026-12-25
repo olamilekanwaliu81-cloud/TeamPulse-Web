@@ -43,13 +43,14 @@ header.nav.stuck{border-bottom-color:var(--line)}
 .nav-in{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:14px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.35rem;letter-spacing:-.02em;text-decoration:none}
 .brand svg{color:var(--accent);width:30px;height:30px}
-.links{display:flex;gap:28px;font-weight:600;font-size:.95rem;color:var(--muted)}
+.links{display:flex;gap:24px;font-weight:600;font-size:.95rem;color:var(--muted)}
+.nav-in>.links{white-space:nowrap}
 .links a{text-decoration:none;padding:6px 0;border-bottom:2px solid transparent}
 .links a:hover{color:var(--ink);border-bottom-color:var(--accent)}
 .nav-cta{display:flex;gap:10px;align-items:center}
 .nowpill{display:inline-flex;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:.82rem;font-weight:700;color:var(--ink);box-shadow:var(--shadow);white-space:nowrap}
 .nowpill b{color:var(--accent);font-variant-numeric:tabular-nums}
-@media (max-width:1100px){.nowpill{display:none}}
+@media (max-width:1279px){.nowpill{display:none}}
 .btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:12px 22px;font-weight:700;cursor:pointer;text-decoration:none;white-space:nowrap;transition:transform .15s,box-shadow .15s}
 .btn .ic{width:18px;height:18px}
 .btn.primary{background:var(--accent);color:var(--accent-ink);box-shadow:0 8px 20px color-mix(in srgb,var(--accent) 35%,transparent)}
@@ -57,7 +58,8 @@ header.nav.stuck{border-bottom-color:var(--line)}
 .btn.ghost{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
 .btn:hover{transform:translateY(-1px)}
 .btn.sm{padding:9px 18px;font-size:.92rem}
-@media (max-width:860px){.links{display:none}}
+/* Narrow screens: the section links move to their own row, which scrolls sideways if it must. */
+@media (max-width:860px){footer .links{display:none}.nav-in{flex-wrap:wrap;row-gap:8px;padding-block:12px 8px}.nav-in>.links{order:3;width:100%;gap:22px;overflow-x:auto;scrollbar-width:none;border-top:1px solid var(--line);padding-top:4px}.nav-in>.links::-webkit-scrollbar{display:none}html{scroll-padding-top:120px}}
 @media (max-width:640px){.nav-cta .btn.ghost{display:none}.nav-cta .btn{padding:9px 16px}}
 @media (max-width:380px){.brand{font-size:1.15rem}.brand svg{width:24px;height:24px}.nav-cta .btn{padding:8px 12px;font-size:.85rem}h1{font-size:2.05rem}}
 
