@@ -18,6 +18,8 @@ export type Goals = {
   channels?: number;
   spending?: number; savings?: number; business?: number; family?: number;
   commitment?: string; firstAction?: string;
+  /** Totals for the whole year, typed on the page: the planner does not ask for them. */
+  yearReal?: number; yearOnline?: number;
 };
 
 /** Suggested monthly effort by level, as printed in the planner. */
@@ -91,7 +93,9 @@ export function analyze(g: Goals, name: string, rank: number): Advice {
   else strengths.push(`You named ${develop} people to develop. Duplication is how your business grows without you doing everything.`);
 
   if (!g.channels) work.push("Write where you will find new people, and the date you will start in each place.");
-  if (g.goalEarnings === undefined) work.push("Set the monthly earnings you are working towards. Making money is the point of the business, so name the figure.");
+  const year = (g.yearReal ?? 0) + (g.yearOnline ?? 0);
+  if (year) strengths.push(`You are aiming for ₦${n(year)} in ${PLAN_YEAR}: ₦${n(g.yearReal ?? 0)} from your real-life business and ₦${n(g.yearOnline ?? 0)} online.`);
+  if (g.goalEarnings === undefined) { if (!year) work.push("Set the monthly earnings you are working towards. Making money is the point of the business, so name the figure."); }
   else if (g.avgEarnings !== undefined && g.goalEarnings > g.avgEarnings) strengths.push(`You aim to grow your monthly earnings from ₦${n(g.avgEarnings)} to ₦${n(g.goalEarnings)}.`);
 
   const planned = (g.spending ?? 0) + (g.savings ?? 0) + (g.business ?? 0) + (g.family ?? 0);
@@ -127,7 +131,9 @@ function ramp(g: Goals, month: number): number | undefined {
 export function monthPlan(g: Goals, rank: number, month: number): MonthPlan {
   const e = effortFor(g.levelNow ?? rank), own = g.months?.[month - 1] ?? {}, q = Math.floor((month - 1) / 3);
   const personal = own.personal ?? g.recruitsPerMonth ?? e.recruits;
-  const qpv = own.qpv ?? ramp(g, month);
+  const want = g.levelWant ?? Math.min((g.levelNow ?? rank) + 1, RANKS.length - 1);
+  const goalQpv = g.goalQpv ?? (RANKS[want].qpv || undefined);
+  const qpv = own.qpv ?? ramp({ ...g, goalQpv }, month);
   const prospects = g.dailyProspects ? g.dailyProspects * WORK_DAYS : e.prospects;
   const followups = (g.dailyFollowups || 2) * WORK_DAYS;
   const people = g.develop?.length ? g.develop.slice(0, 6).join(", ") : "";
@@ -142,6 +148,8 @@ export function monthPlan(g: Goals, rank: number, month: number): MonthPlan {
     "Help people already in your team who are not yet distributors to place their first order and become distributors.",
     g.goalEarnings !== undefined ? `Focus on making money: every step this month should move you towards ₦${n(g.goalEarnings)} a month. Earnings depend on your results.` : "Focus on making money: sell, serve your customers and count what you earn.",
   ];
+  const money = [g.yearReal ? `₦${n(Math.round(g.yearReal / 12))} from your real-life business` : "", g.yearOnline ? `₦${n(Math.round(g.yearOnline / 12))} online` : ""].filter(Boolean).join(" and ");
+  if (money) tasks.push(`To reach your total for the year, aim for about ${money} this month.`);
   if (action) tasks.push(`What you said you will do this quarter: ${action}`);
   return { month, name: MONTH_NAMES[month - 1], focus: FOCUS[q], personal, team: own.team, qpv, prospects, presentations: e.presentations, followups, tasks };
 }

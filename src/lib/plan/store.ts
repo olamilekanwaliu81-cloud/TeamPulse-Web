@@ -22,13 +22,19 @@ export async function markDownloaded(u: User) {
     on conflict (user_id, year) do update set downloaded_at = coalesce(goal_plans.downloaded_at, now()), updated_at = now()`;
 }
 
-/** Saves the goals, and the uploaded file when there is one. */
-export async function savePlan(u: User, data: Goals, file?: { name: string; type: string; bytes: Buffer }) {
+/** Saves an uploaded plan and the goals read from it. */
+export async function savePlan(u: User, data: Goals, file: { name: string; type: string; bytes: Buffer }) {
   const json = db().json(data as never);
   await db()`insert into goal_plans (user_id, team_id, year, submitted_at, data, file_name, file_type, file)
-    values (${u.id}, ${u.teamId}, ${PLAN_YEAR}, now(), ${json}, ${file?.name ?? null}, ${file?.type ?? null}, ${file?.bytes ?? null})
+    values (${u.id}, ${u.teamId}, ${PLAN_YEAR}, now(), ${json}, ${file.name}, ${file.type}, ${file.bytes})
     on conflict (user_id, year) do update set submitted_at = now(), updated_at = now(), data = excluded.data,
-      file_name = coalesce(excluded.file_name, goal_plans.file_name), file_type = coalesce(excluded.file_type, goal_plans.file_type), file = coalesce(excluded.file, goal_plans.file)`;
+      file_name = excluded.file_name, file_type = excluded.file_type, file = excluded.file`;
+}
+
+/** Saves the targets typed on the page. This does not count as uploading the plan, so reminders carry on. */
+export async function saveTargets(u: User, data: Goals) {
+  await db()`insert into goal_plans (user_id, team_id, year, data) values (${u.id}, ${u.teamId}, ${PLAN_YEAR}, ${db().json(data as never)})
+    on conflict (user_id, year) do update set data = excluded.data, updated_at = now()`;
 }
 
 export async function planFile(userId: string): Promise<{ name: string; type: string; bytes: Buffer } | null> {

@@ -33,6 +33,22 @@ function Advice({ goals, name, rank }: { goals: Goals; name: string; rank: numbe
   );
 }
 
+function Targets({ g }: { g: Goals }) {
+  const naira = (v?: number) => (v === undefined ? "—" : `₦${v.toLocaleString("en-US")}`);
+  return (
+    <section className="card" style={card}>
+      <h3>2027 targets</h3>
+      <div className="kv">
+        <div><div className="k">Status now</div><div className="v">{g.levelNow === undefined ? "—" : rankName(g.levelNow)}</div></div>
+        <div><div className="k">Status wanted</div><div className="v">{g.levelWant === undefined ? "—" : rankName(g.levelWant)}</div></div>
+        <div><div className="k">People in team</div><div className="v">{g.goalTeam?.toLocaleString("en-US") ?? "—"}</div></div>
+        <div><div className="k">Real-life total</div><div className="v">{naira(g.yearReal)}</div></div>
+        <div><div className="k">Online total</div><div className="v">{naira(g.yearOnline)}</div></div>
+      </div>
+    </section>
+  );
+}
+
 function Months({ goals, rank }: { goals: Goals; rank: number }) {
   return (
     <section className="card" style={card}>
@@ -66,7 +82,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           <p>{status(plan ?? undefined)}</p>
           {plan?.fileName && <p style={{ marginTop: 10 }}><a className="btn primary" href={`/plan-files/uploaded?user=${m.id}`} download>Download {firstName(m.name)}&apos;s filled plan</a></p>}
         </section>
-        {plan && hasGoals(plan.data) && <><Advice goals={plan.data} name={m.name} rank={m.rank} /><Months goals={plan.data} rank={m.rank} /></>}
+        {plan && hasGoals(plan.data) && <><Targets g={plan.data} /><Advice goals={plan.data} name={m.name} rank={m.rank} /><Months goals={plan.data} rank={m.rank} /></>}
       </>
     );
   }
@@ -75,7 +91,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const g: Goals = plan?.data ?? {};
   const level = (name: string, label: string, value: number | undefined) => (
     <div className="field"><label htmlFor={`g-${name}`}>{label}</label>
-      <select id={`g-${name}`} name={name} defaultValue={value === undefined ? "" : rankName(value)}>
+      <select id={`g-${name}`} key={value ?? ""} name={name} defaultValue={value === undefined ? "" : rankName(value)}>
         <option value="">Choose</option>{RANKS.map((r) => <option key={r.name}>{r.name}</option>)}
       </select></div>
   );
@@ -106,21 +122,14 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       </section>
 
       <section className="card" style={card}>
-        <h3>3. My main goals</h3>
-        <p className="sub">Filled from your PDF when possible. Check them, or type them here if you wrote with a pen.</p>
-        <ActionForm key={String(plan?.submittedAt?.getTime() ?? 0)} action={saveGoals} submit="Save my goals" secondary>
-          {level("levelNow", "My level now", g.levelNow ?? viewer.rank)}
-          {level("levelWant", "Level I want by December 2027", g.levelWant)}
-          {box("avgQpv", "My average monthly QPV in 2026", g.avgQpv)}
-          {box("goalQpv", "Monthly QPV I aim for in December", g.goalQpv)}
-          {box("avgEarnings", "My average monthly earnings in 2026 (₦)", g.avgEarnings)}
-          {box("goalEarnings", "Monthly earnings I aim for (₦)", g.goalEarnings)}
-          {box("recruitsPerMonth", "People I will recruit each month", g.recruitsPerMonth)}
-          {box("dailyProspects", "New people I will speak to each day", g.dailyProspects)}
-          {box("dailyFollowups", "Follow-ups I will make each day", g.dailyFollowups)}
-          <div className="field"><label htmlFor="g-develop">People I will develop (one per line)</label><textarea id="g-develop" name="develop" defaultValue={g.develop?.join("\n") ?? ""} /></div>
-          <div className="field"><label htmlFor="g-why">Why am I building?</label><textarea id="g-why" name="why" defaultValue={g.why ?? ""} /></div>
-          <div className="field"><label htmlFor="g-first">First action in the next 24 hours</label><input id="g-first" name="firstAction" type="text" defaultValue={g.firstAction ?? ""} /></div>
+        <h3>3. My 2027 targets</h3>
+        <p className="sub">Five quick answers. What we can read from your PDF is filled in for you.</p>
+        <ActionForm key={String(plan?.submittedAt?.getTime() ?? 0)} action={saveGoals} submit="Save my targets" secondary>
+          {level("levelNow", "My status now", g.levelNow ?? viewer.rank)}
+          {level("levelWant", "Status I want by December 2027", g.levelWant)}
+          {box("goalTeam", "Number of people I want in my team by December", g.goalTeam)}
+          {box("yearReal", "Total I want to make in 2027 from my real-life business (₦)", g.yearReal)}
+          {box("yearOnline", "Total I want to make in 2027 online (₦)", g.yearOnline)}
         </ActionForm>
       </section>
 

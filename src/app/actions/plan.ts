@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { levelOf, num, type Goals, hasGoals } from "@/lib/plan/goals";
 import { goalsFromPdf } from "@/lib/plan/read";
-import { planOf, savePlan } from "@/lib/plan/store";
+import { planOf, savePlan, saveTargets } from "@/lib/plan/store";
 import { sendSaved } from "@/lib/plan/mail";
 import type { FormState } from "./auth";
 
@@ -32,26 +32,21 @@ export async function uploadPlan(_: FormState, f: FormData): Promise<FormState> 
   await savePlan(u, data, { name: file.name.slice(-120), type, bytes });
   if (hasGoals(data)) after(() => sendSaved(u, data));
   revalidatePath("/plan");
-  return { ok: hasGoals(read) ? "Saved. Your goals were read from the file: see your advice below." : "Your file is saved. We could not read the boxes in it, so please type your main goals in the form below." };
+  return { ok: hasGoals(read) ? "Saved. Your goals were read from the file: see your advice below." : "Your file is saved. We could not read it, so please fill in your targets below." };
 }
 
 export async function saveGoals(_: FormState, f: FormData): Promise<FormState> {
   const u = await requireUser();
-  const text = (k: string, max = 600) => String(f.get(k) ?? "").trim().slice(0, max) || undefined;
+  const text = (k: string) => String(f.get(k) ?? "").trim().slice(0, 40) || undefined;
   const typed: Goals = {
     levelNow: levelOf(text("levelNow")), levelWant: levelOf(text("levelWant")),
-    why: text("why"), firstAction: text("firstAction"),
-    avgEarnings: num(text("avgEarnings")), goalEarnings: num(text("goalEarnings")),
-    avgQpv: num(text("avgQpv")), goalQpv: num(text("goalQpv")),
-    recruitsPerMonth: num(text("recruitsPerMonth")),
-    dailyProspects: num(text("dailyProspects")), dailyFollowups: num(text("dailyFollowups")),
-    develop: (text("develop") ?? "").split(/[\n,]+/).map((s) => s.trim()).filter(Boolean).slice(0, 12),
+    goalTeam: num(text("goalTeam")), yearReal: num(text("yearReal")), yearOnline: num(text("yearOnline")),
   };
-  if (!typed.levelWant && typed.levelWant !== 0) return { error: "Choose the level you want by December 2027." };
-  if (typed.goalQpv === undefined) return { error: "Enter the monthly QPV you aim for in December." };
-  const data: Goals = { ...(await planOf(u.id))?.data, ...typed };
-  await savePlan(u, data);
-  after(() => sendSaved(u, data));
+  if (typed.levelWant === undefined) return { error: "Choose the status you want by December 2027." };
+  const plan = await planOf(u.id);
+  const data: Goals = { ...plan?.data, ...typed };
+  await saveTargets(u, data);
+  if (plan?.submittedAt) after(() => sendSaved(u, data));
   revalidatePath("/plan");
-  return { ok: "Your 2027 goals are saved." };
+  return { ok: plan?.submittedAt ? "Your targets are saved." : "Your targets are saved. Remember to upload your filled plan too." };
 }

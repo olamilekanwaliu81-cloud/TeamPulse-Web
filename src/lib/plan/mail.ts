@@ -37,8 +37,8 @@ export const sendStarted = (u: User, downloadedAt: Date) => sendOnce(u, "started
 const REMINDERS: [subject: string, body: string][] = [
   [`Your ${PLAN_YEAR} plan: keep it safe on TeamPulse`, "<p>Have you started your plan? Upload it as soon as you finish, so it is kept safe on your account.</p>"],
   [`Your ${PLAN_YEAR} plan is due today`, "<p>Today is the day to upload your filled plan. It only takes a minute.</p>"],
-  [`Reminder: upload your ${PLAN_YEAR} goals`, "<p>Your plan has not been uploaded yet. Please upload it, or type your main goals into the short form.</p>"],
-  [`Last reminder: your ${PLAN_YEAR} goals`, "<p>This is the last reminder about your plan. Upload it or fill the short form today, so your monthly plan can be made for you.</p>"],
+  [`Reminder: upload your ${PLAN_YEAR} goals`, "<p>Your plan has not been uploaded yet. Please upload the PDF you filled, or a clear photo of it.</p>"],
+  [`Last reminder: your ${PLAN_YEAR} goals`, "<p>This is the last reminder about your plan. Upload your filled PDF, or a clear photo of it, today, so your monthly plan can be made for you.</p>"],
 ];
 
 export const sendSaved = (u: User, goals: Goals) => {

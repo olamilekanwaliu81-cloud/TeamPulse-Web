@@ -40,6 +40,14 @@ describe("2027 plan", () => {
     expect(a.encouragement).toContain("Ada");
   });
 
+  it("shares the yearly totals across the months", () => {
+    const g = { yearReal: 1_200_000, yearOnline: 600_000 };
+    expect(monthPlan(g, 0, 1).tasks.join(" ")).toContain("₦100,000 from your real-life business and ₦50,000 online");
+    expect(analyze(g, "Ada", 0).strengths.join(" ")).toContain("₦1,800,000");
+    expect(analyze(g, "Ada", 0).work.join(" ")).not.toContain("monthly earnings");
+    expect(monthPlan({}, 0, 12).qpv).toBe(500); // no QPV written: the next level's number
+  });
+
   it("plans twelve months that climb to the December goal", () => {
     const g = { avgQpv: 200, goalQpv: 1000, recruitsPerMonth: 2 };
     const qpv = Array.from({ length: 12 }, (_, i) => monthPlan(g, 1, i + 1).qpv!);
