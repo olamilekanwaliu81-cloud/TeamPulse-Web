@@ -146,5 +146,6 @@ export const STAGES = [
   { name: "Manager", need: 500, needLabel: "500 QPV + 100 PPV", rate: "5%", from: "" },
   { name: "Senior Manager", need: 1000, needLabel: "1,000 QPV + 100 PPV", rate: "10%", from: "" },
   { name: "Executive Manager", need: 2000, needLabel: "2,000 QPV + 100 PPV", rate: "15% to 20%", from: "" },
-  { name: "Director", need: 4000, needLabel: "4,000 QPV + 100 PPV", rate: "25%", from: "after a Qualified Executive Manager month" },
-] as const;
+  { name: "Director", need: 4000, needLabel: "4,000 QPV + 100 PPV", rate: "25%", from: "after a Qualified Executive Manager month, or as a Senior Manager with 10,000 QPV in 6 months (4,000 in the last)" },
+  ...RANKS.slice(5).map((r) => ({ name: r.name, need: r.qpv, needLabel: "4,000 QPV + 100 PPV", rate: "25%", from: r.need! })),
+];

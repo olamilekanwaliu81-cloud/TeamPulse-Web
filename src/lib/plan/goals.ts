@@ -46,6 +46,12 @@ export function num(v: unknown): number | undefined {
 /** A level written by hand, such as "snr manager" or "Executive". */
 export function levelOf(v: unknown): number | undefined {
   const s = String(v ?? "").toLowerCase();
+  // Ruby and Diamond come in five steps: "3 Ruby", "Ruby 3". With no number it is the first.
+  const step = Number(s.match(/(?<!\d)[1-5](?!\d)/)?.[0] ?? 1);
+  if (/diamond/.test(s)) return 11 + step;
+  if (/ruby/.test(s)) return 6 + step;
+  if (/sapph?ire/.test(s)) return 6;
+  if (/emerald/.test(s)) return 5;
   if (/direct/.test(s)) return 4;
   if (/exec/.test(s)) return 3;
   if (/senior|snr|\bsr\b/.test(s)) return 2;
@@ -70,6 +76,8 @@ export function analyze(g: Goals, name: string, rank: number): Advice {
   if (g.levelWant === undefined) work.push("Choose the level you want to reach by December 2027.");
   else if (want > now) strengths.push(`You have a clear target: ${rankName(want)} by December, from ${rankName(now)} today.`);
   else work.push(`Set your sights higher than where you are now. The next step is ${rankName(Math.min(now + 1, RANKS.length - 1))}.`);
+  const asks = RANKS[Math.min(want, RANKS.length - 1)].need;
+  if (want > now && asks) work.push(`${rankName(want)} needs more than your own volume: 4,000 QPV a month, plus ${asks}. Name the people you will build into Directors.`);
   if (want - now >= 3) work.push("That is a very big jump for one year. Keep it, and agree with your leader which level to reach by June.");
 
   const needQpv = RANKS[Math.min(want, RANKS.length - 1)].qpv;
@@ -150,6 +158,8 @@ export function monthPlan(g: Goals, rank: number, month: number): MonthPlan {
   ];
   const money = [g.yearReal ? `₦${n(Math.round(g.yearReal / 12))} from your real-life business` : "", g.yearOnline ? `₦${n(Math.round(g.yearOnline / 12))} online` : ""].filter(Boolean).join(" and ");
   if (money) tasks.push(`To reach your total for the year, aim for about ${money} this month.`);
+  const title = RANKS[Math.min(want, RANKS.length - 1)];
+  if (title.need) tasks.push(`Build towards ${title.name}: ${title.need}.`);
   if (action) tasks.push(`What you said you will do this quarter: ${action}`);
   return { month, name: MONTH_NAMES[month - 1], focus: FOCUS[q], personal, team: own.team, qpv, prospects, presentations: e.presentations, followups, tasks };
 }

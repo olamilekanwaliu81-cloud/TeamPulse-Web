@@ -68,9 +68,10 @@ export default async function Home() {
         </section>
         <section className="card c4"><PanelTitle>This week</PanelTitle><WeekPanel today={T} /></section>
         <section className="card c3"><PanelTitle>Next title</PanelTitle>
-          {next ? <><div className="sub">{next.name} at {next.qpv.toLocaleString("en-US")} QPV with 100 PPV in one month</div>
+          {next?.need ? <div className="sub"><b>{next.name}</b>: {next.qpv.toLocaleString("en-US")} QPV with 100 PPV a month, plus {next.need}.</div>
+            : next ? <><div className="sub">{next.name} at {next.qpv.toLocaleString("en-US")} QPV with 100 PPV in one month</div>
             <div className="track" style={{ margin: "12px 0 6px" }}><i style={{ width: `${pctN}%`, background: "var(--accent)" }} /></div><div className="sub">{pctN}% of the way this month</div></>
-            : <div className="sub">Director follows its own rules.</div>}
+            : <div className="sub">You hold the highest title.</div>}
           <h3 style={{ margin: "18px 0 8px" }}>Money dropping</h3>
           {drop ? <><div className="name" style={{ fontWeight: 800, fontSize: "1.5rem" }}>{money(drop.amount)}</div><div className="sub">on {dmyDay(drop.date)}. Your team leader plans your PPV order around it.</div></>
             : <div className="empty">Report your payout in the 10th check-in and it shows here.</div>}

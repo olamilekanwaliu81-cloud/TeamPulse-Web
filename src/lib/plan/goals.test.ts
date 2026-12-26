@@ -1,3 +1,4 @@
+import { RANKS } from "../rules";
 import { readFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
@@ -54,5 +55,19 @@ describe("2027 plan", () => {
     expect(qpv[11]).toBe(1000);
     expect([...qpv].sort((a, b) => a - b)).toEqual(qpv);
     expect(monthPlan(g, 1, 1).tasks.join(" ")).toMatch(/100 PPV[\s\S]*Recruit[\s\S]*Follow up[\s\S]*downline[\s\S]*Duplicate[\s\S]*money/);
+  });
+});
+
+describe("titles above Director", () => {
+  it("reads every title name back as itself", () => {
+    RANKS.forEach((r, i) => expect(levelOf(r.name)).toBe(i));
+    expect(levelOf("Ruby 3")).toBe(9);
+    expect(levelOf("5 star diamond director")).toBe(16);
+    expect(levelOf("sapphire by 2027")).toBe(6);
+  });
+  it("says what a higher title asks, in the advice and the month", () => {
+    const g = { levelNow: 4, levelWant: 7 };
+    expect(analyze(g, "Ada", 4).work.join(" ")).toContain("3 Director legs and 20,000 group PV");
+    expect(monthPlan(g, 4, 1).tasks.join(" ")).toContain("Build towards 1 Ruby Director");
   });
 });

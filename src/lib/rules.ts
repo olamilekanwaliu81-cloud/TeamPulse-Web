@@ -1,12 +1,29 @@
 // Plain rules, no database. Tested in rules.test.ts.
 
-export const RANKS = [
+// Titles above Director follow NeoLife's compensation plan for Africa (April 2023), the one that applies in Nigeria.
+// Never take figures from the US plan: its bonus chart differs. Each title also needs 4,000 QPV a month;
+// `need` is what it asks beyond that. A stored rank is the position in this list, so only ever add at the end.
+const team = (name: string, legs: number, gpv: string) => ({ name, qpv: 4000, need: `${legs} Director ${legs === 1 ? "leg" : "legs"} and ${gpv} group PV, in 3 months out of 6` });
+
+export const RANKS: readonly { name: string; qpv: number; need?: string }[] = [
   { name: "Distributor", qpv: 0 },
   { name: "Manager", qpv: 500 },
   { name: "Senior Manager", qpv: 1000 },
   { name: "Executive Manager", qpv: 2000 },
   { name: "Director", qpv: 4000 },
-] as const;
+  { name: "Emerald Director", qpv: 4000, need: "Qualified Director 3 months in a row" },
+  team("Sapphire Director", 1, "10,000"),
+  team("1 Ruby Director", 3, "20,000"),
+  team("2 Ruby Director", 4, "30,000"),
+  team("3 Ruby Director", 5, "50,000"),
+  team("4 Ruby Director", 6, "100,000"),
+  team("5 Ruby Director", 8, "150,000"),
+  team("1 Diamond Director", 10, "200,000"),
+  team("2 Diamond Director", 12, "250,000"),
+  team("3 Diamond Director", 14, "300,000"),
+  team("4 Diamond Director", 16, "400,000"),
+  team("5 Diamond Director", 18, "500,000"),
+];
 
 export const rankName = (rank: number) => RANKS[Math.max(0, Math.min(RANKS.length - 1, rank))].name;
 
