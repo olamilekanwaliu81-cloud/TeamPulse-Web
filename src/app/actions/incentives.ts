@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { logAudit, teamMembers } from "@/lib/users";
 import { appUrl, mailProblem, notDelivered, sendMail } from "@/lib/mail";
-import { BOOK, incentiveEmail, offerOpen } from "@/lib/incentives";
+import { BOOK, incentiveEmail, offerOpen, sentKind } from "@/lib/incentives";
 import { RANKS, firstName, rankName } from "@/lib/rules";
 import { realToday } from "@/lib/clock";
 import { esc } from "@/lib/emails";
@@ -17,9 +17,9 @@ const rankOf = (f: FormData) => {
 };
 const closed = `These offers ended on ${BOOK.endsText}. Nothing was sent.`;
 
-async function send(to: { name: string; email: string; teamId: string }, rank: number, test: boolean) {
+async function send(to: { name: string; email: string; teamId: string; role: string }, rank: number, test: boolean) {
   const m = incentiveEmail(rank);
-  return sendMail({ to: to.email, name: to.name, teamId: to.teamId, subject: test ? `Test: ${m.subject}` : m.subject, html: `<p>Hi ${esc(firstName(to.name))},</p>${m.html}`, ctaLabel: "Open TeamPulse", ctaUrl: `${appUrl()}/home` });
+  return sendMail({ to: to.email, name: to.name, teamId: to.teamId, subject: test ? `Test: ${m.subject}` : m.subject, html: `<p>Hi ${esc(firstName(to.name))},</p>${m.html}`, ctaLabel: "Open TeamPulse", ctaUrl: `${appUrl()}${to.role === "admin" ? "/incentives" : "/home"}` });
 }
 
 /** The leader records their own title. */
@@ -44,14 +44,14 @@ export async function testIncentive(_: FormState, f: FormData): Promise<FormStat
   return { ok: `Test sent to ${leader.email}.` };
 }
 
-/** The leader approves one title's email: each active member with that title gets it, once. */
+/** The leader approves one title's email: each active person with that title, the leader included, gets it once. */
 export async function sendIncentive(_: FormState, f: FormData): Promise<FormState> {
   const leader = await requireAdmin();
   const rank = rankOf(f);
   if (rank === null) return { error: "Choose a title." };
   if (!offerOpen(realToday())) return { error: closed };
-  const people = (await teamMembers(leader.teamId)).filter((m) => m.role === "member" && m.status === "active" && m.rank === rank);
-  const kind = `incentive-${rank}`;
+  const people = (await teamMembers(leader.teamId)).filter((m) => m.status === "active" && m.rank === rank);
+  const kind = sentKind(rank);
   let sent = 0, already = 0, failed = 0;
   for (const m of people) {
     // goal_mail is the once-only guard: claim first, give the claim back if the email did not go out.

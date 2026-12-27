@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { incentiveEmail, offerOpen, offersFor } from "./incentives";
+import { incentiveEmail, offerOpen, offersFor, sentKind } from "./incentives";
 import { kindOf } from "./mail-kinds";
 import { RANKS, rankName } from "./rules";
 
@@ -35,6 +35,10 @@ describe("incentives", () => {
   });
   it("never emails a trip that has already happened", () => {
     for (const r of [6, 10, 16]) expect(incentiveEmail(r).html).not.toMatch(/Egypt|Amsterdam|Pursuit/);
+  });
+  it("has an email for every title, and lets updated figures be sent again", () => {
+    RANKS.forEach((_, r) => expect(incentiveEmail(r).subject).toMatch(/^NeoLife incentive: .+ for you$/));
+    expect([sentKind(5, 0), sentKind(5, 1)]).toEqual(["incentive-5", "incentive-5-u1"]);
   });
   it("is filed under incentives and closes when the book ends", () => {
     expect(kindOf(incentiveEmail(2).subject)).toBe("Incentives");

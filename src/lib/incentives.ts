@@ -3,7 +3,11 @@
 // A person sees only the reward for their own next title, the monthly reward for the title they hold, and what is open to all.
 import { RANKS, rankName } from "./rules";
 
-export const BOOK = { year: 2026, name: "2026 incentives book", endsOn: "2026-12-31", endsText: "31 December 2026" };
+/** update: 0 for a new book. Raise it by one when figures change during the year, so each title can be emailed again. */
+export const BOOK = { year: 2026, update: 0, name: "2026 incentives book", endsOn: "2026-12-31", endsText: "31 December 2026" };
+
+/** The once-only mark for "this person has had this title's email" from this edition of the figures. */
+export const sentKind = (rank: number, update = BOOK.update) => `incentive-${rank}${update ? `-u${update}` : ""}`;
 
 export const offerOpen = (today: string) => today <= BOOK.endsOn;
 
