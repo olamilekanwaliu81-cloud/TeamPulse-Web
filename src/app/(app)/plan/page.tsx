@@ -5,7 +5,7 @@ import { scopeFor, teamMembers } from "@/lib/users";
 import { RANKS, firstName, rankName } from "@/lib/rules";
 import { dmy } from "@/lib/format";
 import { dmyDay } from "@/lib/checkins";
-import { analyze, hasGoals, monthPlan, type Goals } from "@/lib/plan/goals";
+import { analyze, hasGoals, monthPlan, targetsDone, type Goals } from "@/lib/plan/goals";
 import { planOf, teamPlans, type Plan } from "@/lib/plan/store";
 import { dueDay } from "@/lib/plan/mail";
 import { saveGoals, uploadPlan } from "@/app/actions/plan";
@@ -26,6 +26,7 @@ function Advice({ goals, name, rank }: { goals: Goals; name: string; rank: numbe
   return (
     <section className="card" style={card}>
       <h3>Goal review</h3>
+      <p className="sub">Your uploaded plan and your section 3 targets, reviewed together.</p>
       {a.strengths.length > 0 && <><p><b>What is good</b></p><ul>{a.strengths.map((x) => <li key={x}>{x}</li>)}</ul></>}
       {a.work.length > 0 && <><p style={{ marginTop: 10 }}><b>Areas to work on</b></p><ul>{a.work.map((x) => <li key={x}>{x}</li>)}</ul></>}
       <p className="rule" style={{ marginTop: 12 }}>{a.encouragement}</p>
@@ -35,6 +36,7 @@ function Advice({ goals, name, rank }: { goals: Goals; name: string; rank: numbe
 
 function Targets({ g }: { g: Goals }) {
   const naira = (v?: number) => (v === undefined ? "—" : `₦${v.toLocaleString("en-US")}`);
+  const dollar = (v?: number) => (v === undefined ? "—" : `$${v.toLocaleString("en-US")}`);
   return (
     <section className="card" style={card}>
       <h3>2027 targets</h3>
@@ -43,7 +45,7 @@ function Targets({ g }: { g: Goals }) {
         <div><div className="k">Status wanted</div><div className="v">{g.levelWant === undefined ? "—" : rankName(g.levelWant)}</div></div>
         <div><div className="k">People in team</div><div className="v">{g.goalTeam?.toLocaleString("en-US") ?? "—"}</div></div>
         <div><div className="k">Real-life total</div><div className="v">{naira(g.yearReal)}</div></div>
-        <div><div className="k">Online total</div><div className="v">{naira(g.yearOnline)}</div></div>
+        <div><div className="k">Online total</div><div className="v">{dollar(g.yearOnline)}</div></div>
       </div>
     </section>
   );
@@ -82,7 +84,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           <p>{status(plan ?? undefined)}</p>
           {plan?.fileName && <p style={{ marginTop: 10 }}><a className="btn primary" href={`/plan-files/uploaded?user=${m.id}`} download>Download {firstName(m.name)}&apos;s filled plan</a></p>}
         </section>
-        {plan && hasGoals(plan.data) && <><Targets g={plan.data} /><Advice goals={plan.data} name={m.name} rank={m.rank} /><Months goals={plan.data} rank={m.rank} /></>}
+        {plan && hasGoals(plan.data) && <Targets g={plan.data} />}
+        {plan?.submittedAt && targetsDone(plan.data) ? <><Advice goals={plan.data} name={m.name} rank={m.rank} /><Months goals={plan.data} rank={m.rank} /></>
+          : <section className="card" style={card}><p className="sub">The review appears when the plan is uploaded and the section 3 targets are saved.</p></section>}
       </>
     );
   }
@@ -115,6 +119,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       <section className="card" style={card}>
         <h3>2. Upload your filled plan</h3>
         <p className="sub">PDF, or a clear photo (JPG or PNG), up to 4 MB. You, your team leader and your upline can see it, including the money plan.</p>
+        <p className="sub">Only a PDF filled in on a phone or computer can be read for your review. You can upload a new copy at any time: it replaces the old one, and your saved targets and monthly emails carry on.</p>
         <ActionForm action={uploadPlan} submit={plan?.fileName ? "Upload again" : "Upload my plan"}>
           <div className="field"><label htmlFor="plan-file">Filled plan</label><input id="plan-file" name="file" type="file" accept="application/pdf,image/jpeg,image/png" /></div>
         </ActionForm>
@@ -129,11 +134,12 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           {level("levelWant", "Status I want by December 2027", g.levelWant)}
           {box("goalTeam", "Number of people I want in my team by December", g.goalTeam)}
           {box("yearReal", "Total I want to make in 2027 from my real-life business (₦)", g.yearReal)}
-          {box("yearOnline", "Total I want to make in 2027 online (₦)", g.yearOnline)}
+          {box("yearOnline", "Total I want to make in 2027 online ($)", g.yearOnline)}
         </ActionForm>
       </section>
 
-      {plan?.submittedAt && hasGoals(g) && <><Advice goals={g} name={viewer.name} rank={viewer.rank} /><Months goals={g} rank={viewer.rank} /></>}
+      {plan?.submittedAt && targetsDone(g) && <><Advice goals={g} name={viewer.name} rank={viewer.rank} /><Months goals={g} rank={viewer.rank} /></>}
+      {plan?.submittedAt && !targetsDone(g) && <p className="notice">Check section 3 and press <b>Save my targets</b>. Your goal review and month by month plan then appear here.</p>}
 
       {mine.length > 0 && (
         <section className="card" style={card}>

@@ -30,7 +30,14 @@ export function goalsFromFields(f: Map<number, string>): Goals {
     dailyProspects: x(185), dailyFollowups: x(186), dailySupport: x(187),
     spending: x(213), savings: x(214), business: x(215), family: x(216),
     commitment: s(218), firstAction: s(221),
+    recruitsLastYear: x(9), teamRecruitsLastYear: x(10), become: s(14), leadersGoal: s(25), dailyTime: s(184), bigExpense: s(217),
   };
+  const list = (ids: number[]) => ids.map((i) => s(i)).filter((v): v is string => !!v);
+  const stop = list([15, 17, 19]), start = list([16, 18, 20]);
+  if (stop.length) g.stopHabits = stop;
+  if (start.length) g.startHabits = start;
+  const earnings = [111, 117, 123, 129].map((i) => x(i) ?? null);
+  if (earnings.some((v) => v !== null)) g.quarterEarnings = earnings;
   // Part 4: five boxes per row (personal, team, QPV, actual recruits, actual QPV), three months then a total.
   const months = Array.from({ length: 12 }, (_, m) => {
     const start = 26 + (m + Math.floor(m / 3)) * 5;

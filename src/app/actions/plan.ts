@@ -3,7 +3,7 @@
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { levelOf, num, type Goals, hasGoals } from "@/lib/plan/goals";
+import { afterUpload, levelOf, num, targetsDone, type Goals, hasGoals } from "@/lib/plan/goals";
 import { goalsFromPdf } from "@/lib/plan/read";
 import { planOf, savePlan, saveTargets } from "@/lib/plan/store";
 import { sendSaved } from "@/lib/plan/mail";
@@ -28,11 +28,12 @@ export async function uploadPlan(_: FormState, f: FormData): Promise<FormState> 
   const type = typeOf(bytes);
   if (!type) return { error: "Upload a PDF, or a JPG or PNG photo." };
   const read = type === "application/pdf" ? await goalsFromPdf(bytes) : {};
-  const data: Goals = { ...(await planOf(u.id))?.data, ...read };
+  const data = afterUpload((await planOf(u.id))?.data ?? {}, read);
   await savePlan(u, data, { name: file.name.slice(-120), type, bytes });
-  if (hasGoals(data)) after(() => sendSaved(u, data));
+  if (targetsDone(data)) after(() => sendSaved(u, data));
   revalidatePath("/plan");
-  return { ok: hasGoals(read) ? "Saved. Your goals were read from the file: see your advice below." : "Your file is saved. We could not read it, so please fill in your targets below." };
+  const next = targetsDone(data) ? "See your review below." : "Now check section 3 and save your targets to see your review.";
+  return { ok: hasGoals(read) ? `Saved. Your answers were read from the file. ${next}` : `Your file is saved, but we found no answers we could read in it. ${next}` };
 }
 
 export async function saveGoals(_: FormState, f: FormData): Promise<FormState> {
@@ -44,7 +45,7 @@ export async function saveGoals(_: FormState, f: FormData): Promise<FormState> {
   };
   if (typed.levelWant === undefined) return { error: "Choose the status you want by December 2027." };
   const plan = await planOf(u.id);
-  const data: Goals = { ...plan?.data, ...typed };
+  const data: Goals = { ...plan?.data, ...typed, targetsSaved: true };
   await saveTargets(u, data);
   if (plan?.submittedAt) after(() => sendSaved(u, data));
   revalidatePath("/plan");

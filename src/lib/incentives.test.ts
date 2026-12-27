@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { incentiveEmail, offerOpen, offersFor } from "./incentives";
+import { kindOf } from "./mail-kinds";
+import { RANKS, rankName } from "./rules";
+
+describe("incentives", () => {
+  it("offers each title only its own next step", () => {
+    const rewards = RANKS.map((_, r) => offersFor(r)[0].reward);
+    expect(rewards.slice(0, 7)).toEqual(["₦11,000", "₦22,000", "₦44,000", "₦68,000", "₦68,000", "₦400,000", "₦700,000"]);
+    expect(rewards[15]).toBe("₦18,000,000");
+    for (let r = 0; r < RANKS.length - 1; r++) {
+      const titles = offersFor(r).map((o) => o.title).filter((t) => t.startsWith("Step up"));
+      expect(titles).toEqual([`Step up to ${rankName(r + 1)}`]);
+    }
+  });
+  it("keeps monthly rewards for the titles that hold them", () => {
+    const monthly = (r: number) => offersFor(r).find((o) => o.reward.endsWith("a month"))?.reward;
+    expect([0, 4, 5, 6, 7, 9, 10, 16].map(monthly)).toEqual([undefined, undefined, "₦100,000 a month", "₦100,000 a month", "₦120,000 a month", "₦120,000 a month", "₦150,000 a month", "₦150,000 a month"]);
+  });
+  it("never shows a Distributor anything meant for a higher title", () => {
+    const { html } = incentiveEmail(0);
+    expect(html).not.toMatch(/Director|Senior Manager|Executive|₦22,000|₦68,000/);
+    expect(html).toContain("18 PV");
+  });
+  it("is filed under incentives and closes when the book ends", () => {
+    expect(kindOf(incentiveEmail(2).subject)).toBe("Incentives");
+    expect([offerOpen("2026-12-31"), offerOpen("2027-01-01")]).toEqual([true, false]);
+  });
+});

@@ -69,7 +69,9 @@ export const trackingOn = () => process.env.EMAIL_TRACKING !== "0";
 export function wrap(m: Mail, trackId?: string): string {
   // With an id, the button goes through our own redirect (which counts the click) and a 1-pixel image counts the open.
   const track = trackId && trackingOn();
-  const href = track && m.ctaUrl ? `${appUrl()}/t/c/${trackId}` : m.ctaUrl;
+  // Account links (set a password, confirm an email) are never redirected: the button opens exactly the address written under it.
+  const direct = /\/(set-password|verify)\//.test(m.ctaUrl ?? "");
+  const href = track && !direct && m.ctaUrl ? `${appUrl()}/t/c/${trackId}` : m.ctaUrl;
   const pixel = track ? `<img src="${appUrl()}/t/o/${trackId}" width="1" height="1" alt="" style="display:block;border:0">` : "";
   const btn = m.ctaLabel && m.ctaUrl
     ? `<p style="margin:22px 0"><a href="${href}" style="background:#2F62F5;color:#fff;text-decoration:none;font-weight:700;padding:13px 22px;border-radius:12px;display:inline-block">${m.ctaLabel}</a></p>

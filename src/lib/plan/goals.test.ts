@@ -2,7 +2,7 @@ import { RANKS } from "../rules";
 import { readFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { analyze, levelOf, monthPlan, num } from "./goals";
+import { afterUpload, analyze, levelOf, monthPlan, num, targetsDone } from "./goals";
 import { goalsFromPdf } from "./read";
 
 async function filled(file: string, values: Record<number, string>) {
@@ -43,10 +43,42 @@ describe("2027 plan", () => {
 
   it("shares the yearly totals across the months", () => {
     const g = { yearReal: 1_200_000, yearOnline: 600_000 };
-    expect(monthPlan(g, 0, 1).tasks.join(" ")).toContain("₦100,000 from your real-life business and ₦50,000 online");
-    expect(analyze(g, "Ada", 0).strengths.join(" ")).toContain("₦1,800,000");
+    expect(monthPlan(g, 0, 1).tasks.join(" ")).toContain("₦100,000 from your real-life business and $50,000 online");
+    expect(analyze(g, "Ada", 0).strengths.join(" ")).toContain("₦1,200,000 from your real-life business and $600,000 online");
     expect(analyze(g, "Ada", 0).work.join(" ")).not.toContain("monthly earnings");
     expect(monthPlan({}, 0, 12).qpv).toBe(500); // no QPV written: the next level's number
+  });
+
+  it("reads the other answers the review uses", async () => {
+    const g = await goalsFromPdf(await filled("planner.pdf", {
+      9: "4", 10: "7", 14: "A disciplined leader", 15: "Sleeping late", 16: "Daily calls", 25: "3 Managers",
+      111: "20,000", 129: "90,000", 184: "7pm", 217: "A car",
+    }));
+    expect(g).toMatchObject({ recruitsLastYear: 4, teamRecruitsLastYear: 7, become: "A disciplined leader", stopHabits: ["Sleeping late"], startHabits: ["Daily calls"], leadersGoal: "3 Managers", dailyTime: "7pm", bigExpense: "A car", quarterEarnings: [20000, null, null, 90000] });
+    expect(monthPlan(g, 0, 2).tasks.join(" ")).toContain("₦20,000 a month by the end of March");
+  });
+
+  it("drops the old file's answers on a new upload and keeps saved targets", () => {
+    const old = { why: "old reason from the first file", goalQpv: 900, levelWant: 3, yearOnline: 500, targetsSaved: true };
+    const next = afterUpload(old, { levelWant: 4, dailyProspects: 3 });
+    expect(next).toMatchObject({ levelWant: 3, pdfLevelWant: 4, yearOnline: 500, dailyProspects: 3, fileRead: true });
+    expect(next.why).toBeUndefined();
+    expect(next.goalQpv).toBeUndefined();
+    expect(analyze(next, "Ada", 0).work.join(" ")).toContain("Your file says Director and section 3 says Executive Manager");
+  });
+
+  it("does not call boxes empty when the file could not be read", () => {
+    const g = afterUpload({ levelWant: 2, goalTeam: 20, targetsSaved: true }, {});
+    const work = analyze(g, "Ada", 0).work.join(" ");
+    expect(work).toContain("could not read");
+    expect(work).not.toMatch(/reason for building|Follow-up|Duplication|monthly QPV/);
+    expect(targetsDone(g)).toBe(true);
+    expect(targetsDone(afterUpload({}, { levelWant: 2 }))).toBe(false); // section 3 still to be saved
+  });
+
+  it("checks the monthly boxes against the team goal", () => {
+    const months = Array.from({ length: 12 }, () => ({ personal: 1 }));
+    expect(analyze({ months, goalTeam: 50 }, "Ada", 0).work.join(" ")).toContain("add up to 12 new people");
   });
 
   it("plans twelve months that climb to the December goal", () => {
