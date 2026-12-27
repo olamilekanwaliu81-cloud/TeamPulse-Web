@@ -57,20 +57,20 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ v
           <TreeView root={root} team={team} />
         ) : (
           <div className="scroll">
-            <table>
+            <table className="cards">
               <thead><tr><th>Member</th><th>Rank</th><th>NeoLife ID</th><th>This month</th><th className="num">PPV</th><th className="num">QPV</th><th>Sponsor</th><th>Joined</th></tr></thead>
               <tbody>
                 {shown.map((m) => (
                   <tr key={m.id} className="click">
                     <td><Link className="who" href={`/team/${m.id}`} style={{ color: "inherit", textDecoration: "none" }}><Avatar user={m} />
                       <div><div style={{ fontWeight: 700 }}>{m.name} {pill(m)}</div><div className="mono sub">{m.tpId}</div></div></Link></td>
-                    <td><span className={`pill ${m.rank >= 1 ? "acc" : ""}`}>{rankName(m.rank)}</span></td>
-                    <td className="mono">{m.neoId}</td>
-                    <td>{m.status === "active" ? <StatusPill s={stOf(m)} /> : <span className="sub">—</span>}</td>
-                    <td className="num">{pvText(stats.get(m.id)?.ppv, stats.get(m.id)?.ppvPlan)}</td>
-                    <td className="num">{pvText(stats.get(m.id)?.qpv, stats.get(m.id)?.qpvPlan)}</td>
-                    <td>{(m.sponsorId && byId.get(m.sponsorId)?.name) || "—"}</td>
-                    <td>{m.joinedAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</td>
+                    <td data-label="Rank"><span className={`pill ${m.rank >= 1 ? "acc" : ""}`}>{rankName(m.rank)}</span></td>
+                    <td data-label="NeoLife ID" className="mono">{m.neoId}</td>
+                    <td data-label="This month">{m.status === "active" ? <StatusPill s={stOf(m)} /> : <span className="sub">—</span>}</td>
+                    <td data-label="PPV" className="num">{pvText(stats.get(m.id)?.ppv, stats.get(m.id)?.ppvPlan)}</td>
+                    <td data-label="QPV" className="num">{pvText(stats.get(m.id)?.qpv, stats.get(m.id)?.qpvPlan)}</td>
+                    <td data-label="Sponsor">{(m.sponsorId && byId.get(m.sponsorId)?.name) || "—"}</td>
+                    <td data-label="Joined">{m.joinedAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</td>
                   </tr>
                 ))}
               </tbody>

@@ -80,7 +80,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <Icon name="search" />
               <input name="q" type="search" placeholder="Search members or IDs" aria-label="Search members" />
             </form>
-          ) : <span className="search" style={{ visibility: "hidden" }} />}
+          ) : <span className="search none" />}
           <TopBar
             clock={{ today: T, tz: TZ, isTest: T !== realToday() }}
             notices={notices}

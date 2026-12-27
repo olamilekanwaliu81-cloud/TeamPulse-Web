@@ -251,19 +251,19 @@ export default async function Dashboard() {
           <section className="card">
             <PanelTitle>Team this month</PanelTitle>
             <p className="sub" style={{ margin: "-6px 0 10px" }}>Select a name for their answers and history. &quot;System&quot; is the QPV worked out from the members added here. Customers outside the system explain most gaps.</p>
-            <div className="scroll"><table>
+            <div className="scroll"><table className="cards">
               <thead><tr><th>Member</th><th>Title</th><th>This month</th><th className="num">PPV</th><th className="num">QPV</th><th className="num">System</th><th className="num">Income</th><th>Monthly</th><th>Replies</th></tr></thead>
               <tbody>{active.map((m) => { const s = stats.get(m.id)!; const d = dueOf(m).length;
                 return (<tr key={m.id} className="click">
                   <td><Link className="who" href={`/team/${m.id}`} style={{ color: "inherit", textDecoration: "none" }}><Avatar user={m} /><div><div style={{ fontWeight: 700 }}>{m.name}</div><div className="mono sub">{m.tpId}</div></div></Link></td>
-                  <td><span className={`pill ${m.rank >= 1 ? "acc" : ""}`}>{rankName(m.rank)}</span></td>
-                  <td><StatusPill s={st(m.id)} /></td>
-                  <td className="num">{pvText(s.ppv, s.ppvPlan)}</td>
-                  <td className="num">{pvText(s.qpv, s.qpvPlan)}</td>
-                  <td className="num">{s.sysQpv.toLocaleString("en-US")}</td>
-                  <td className="num">{s.earn === "none" ? "None yet" : typeof s.earn === "number" ? money(s.earn) : "—"}</td>
-                  <td>{s.paid === true ? <span className="pill good">Paid</span> : s.paid === false ? <span className="pill bad">Not paid</span> : <span className="sub">—</span>}</td>
-                  <td>{d ? `${per.get(m.id) ?? 0}/${d}` : "—"}</td>
+                  <td data-label="Title"><span className={`pill ${m.rank >= 1 ? "acc" : ""}`}>{rankName(m.rank)}</span></td>
+                  <td data-label="This month"><StatusPill s={st(m.id)} /></td>
+                  <td data-label="PPV" className="num">{pvText(s.ppv, s.ppvPlan)}</td>
+                  <td data-label="QPV" className="num">{pvText(s.qpv, s.qpvPlan)}</td>
+                  <td data-label="System" className="num">{s.sysQpv.toLocaleString("en-US")}</td>
+                  <td data-label="Income" className="num">{s.earn === "none" ? "None yet" : typeof s.earn === "number" ? money(s.earn) : "—"}</td>
+                  <td data-label="Monthly">{s.paid === true ? <span className="pill good">Paid</span> : s.paid === false ? <span className="pill bad">Not paid</span> : <span className="sub">—</span>}</td>
+                  <td data-label="Replies">{d ? `${per.get(m.id) ?? 0}/${d}` : "—"}</td>
                 </tr>); })}</tbody>
             </table></div>
           </section>

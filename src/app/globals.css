@@ -78,7 +78,7 @@ button.me:hover{background:var(--surface2)}
 .proto{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--accent-soft);border-radius:14px;padding:8px 14px;font-size:.82rem;color:var(--muted)}
 .proto .grow{flex:1 1 260px}
 .as input[type=date]{min-height:34px;padding:3px 8px}
-select,input[type=text],input[type=number],input[type=email],input[type=date],input[type=password],input[type=search],textarea{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:42px;max-width:100%}
+select,input:not([type]),input[type=text],input[type=number],input[type=email],input[type=date],input[type=password],input[type=search],textarea{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:42px;max-width:100%}
 textarea{width:100%;min-height:80px;resize:vertical}
 input:disabled,select:disabled{opacity:.55}
 input[readonly]{background:var(--surface2);color:var(--muted)}
@@ -346,6 +346,7 @@ a.ocard{color:inherit;text-decoration:none}
 a.ci-item{text-decoration:none;color:inherit}
 
 .notice{border-radius:16px;padding:12px 16px;margin:12px 0;font-size:.92rem}
+.notice:not(.bad){background:var(--accent-soft)}
 .notice.bad{background:var(--bad-soft);color:var(--ink);border:1px solid var(--bad)}
 .notice.bad b{color:var(--bad)}
 
@@ -479,3 +480,45 @@ input,select,textarea{text-overflow:ellipsis}
 .paidrow{display:flex;flex-wrap:wrap;gap:8px}
 .paidchip{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:8px 12px;background:var(--surface2);border-radius:12px}
 @media (max-width:560px){.rec-lines>div{grid-template-columns:1fr}}
+
+.search.none{visibility:hidden}
+
+/* ---------- phones ---------- */
+@media (max-width:900px){
+  /* below 16px, iPhones zoom the page in when a field is tapped */
+  input,select,textarea,.search input[type=search]{font-size:16px}
+}
+@media (max-width:640px){
+  body{padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+  .shell{gap:12px;padding-top:10px}
+  .content{gap:14px}
+  .card{padding:16px}
+
+  /* every menu item is on screen, with its name: nothing to swipe for */
+  .side{flex-direction:column;align-items:stretch;overflow:visible;padding:12px 8px 8px;gap:10px}
+  .side .brand{font-size:1.15rem;padding:0 6px}
+  .side nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;flex:none}
+  a.nav-item{position:relative;flex-direction:column;justify-content:flex-start;gap:4px;padding:9px 2px;border-radius:14px;font-size:.72rem;line-height:1.2;text-align:center;white-space:normal}
+  .nav-item:not([aria-current=page]) span{display:inline}
+  .nav-item .pill{position:absolute;top:3px;right:8px;margin:0;padding:0 6px}
+
+  /* the header scrolls away with the page, so it does not cover what you are reading */
+  header.top{position:static;gap:10px}
+  .search{flex-basis:100%}
+  .search.none{display:none}
+  .top-right{width:100%;flex-wrap:nowrap}
+  .top-right>.popwrap:first-child{flex:1;min-width:0}
+  .clockpill{width:100%;min-height:46px;white-space:nowrap}
+  .me{padding:3px}
+  .me-text,.top-out{display:none}
+
+  /* each table row becomes a small card: the name on top, then each value beside its column name */
+  table.cards{min-width:0;display:block}
+  table.cards thead{display:none}
+  table.cards tbody,table.cards tr,table.cards td{display:block}
+  table.cards tr{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+  table.cards td{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border:0;padding:3px 0;text-align:right;overflow-wrap:anywhere}
+  table.cards td::before{content:attr(data-label);color:var(--muted);font-size:.8rem;text-align:left;flex:none}
+  table.cards td:not([data-label]){display:block;text-align:left;padding-bottom:6px}
+  table.cards td:not([data-label])::before{content:none}
+}

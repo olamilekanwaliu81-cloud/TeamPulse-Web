@@ -60,9 +60,11 @@ header.nav.stuck{border-bottom-color:var(--line)}
 .btn:hover{transform:translateY(-1px)}
 .btn.sm{padding:9px 18px;font-size:.92rem}
 /* Narrow screens: the section links move to their own row, which scrolls sideways if it must. */
-@media (max-width:860px){footer .links{display:none}.nav-in{flex-wrap:wrap;row-gap:8px;padding-block:12px 8px}.nav-in>.links{order:3;width:100%;gap:22px;overflow-x:auto;scrollbar-width:none;border-top:1px solid var(--line);padding-top:4px}.nav-in>.links::-webkit-scrollbar{display:none}html{scroll-padding-top:120px}}
+@media (max-width:860px){footer .links{flex-wrap:wrap;gap:10px 20px}.nav-in{flex-wrap:wrap;row-gap:8px;padding-block:12px 8px}.nav-in>.links{order:3;width:100%;gap:22px;overflow-x:auto;scrollbar-width:none;border-top:1px solid var(--line);padding-top:4px}.nav-in>.links::-webkit-scrollbar{display:none}html{scroll-padding-top:120px}}
 @media (max-width:640px){.nav-cta .btn.ghost{display:none}.nav-cta .btn{padding:9px 16px}}
 @media (max-width:380px){.brand{font-size:1.15rem}.brand svg{width:24px;height:24px}.nav-cta .btn{padding:8px 12px;font-size:.85rem}h1{font-size:2.05rem}}
+/* phones: the whole menu shows, on two lines, with nothing to swipe for */
+@media (max-width:640px){.nav-in>.links{flex-wrap:wrap;overflow:visible;gap:0 18px;font-size:.88rem}html{scroll-padding-top:150px}}
 
 /* hero */
 .hero{padding-block:44px 28px;overflow-x:clip}

@@ -54,7 +54,7 @@ export function TopBar({ person, notices, clock }: { person: Person; notices: No
       <div className="popwrap">
         <button className="me" type="button" aria-label="Your account menu" aria-expanded={open === "me"} onClick={() => setOpen(open === "me" ? null : "me")}>
           <Avatar user={person} />
-          <div><div className="me-n">{person.name}</div><div className="sub">{person.subtitle}</div></div>
+          <div className="me-text"><div className="me-n">{person.name}</div><div className="sub">{person.subtitle}</div></div>
         </button>
         {open === "me" && (
           <div className="pop pop-me" role="menu" aria-label="Your account">
@@ -65,7 +65,7 @@ export function TopBar({ person, notices, clock }: { person: Person; notices: No
           </div>
         )}
       </div>
-      <form action={signOut}><button className="btn sm" type="submit">Sign out</button></form>
+      <form className="top-out" action={signOut}><button className="btn sm" type="submit">Sign out</button></form>
     </div>
   );
 }
