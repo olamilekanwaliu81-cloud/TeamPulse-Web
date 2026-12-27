@@ -22,6 +22,17 @@ async function send(to: { name: string; email: string; teamId: string }, rank: n
   return sendMail({ to: to.email, name: to.name, teamId: to.teamId, subject: test ? `Test: ${m.subject}` : m.subject, html: `<p>Hi ${esc(firstName(to.name))},</p>${m.html}`, ctaLabel: "Open TeamPulse", ctaUrl: `${appUrl()}/home` });
 }
 
+/** The leader records their own title. */
+export async function setMyTitle(_: FormState, f: FormData): Promise<FormState> {
+  const leader = await requireAdmin();
+  const rank = rankOf(f);
+  if (rank === null) return { error: "Choose a title." };
+  await db()`update users set rank = ${rank} where id = ${leader.id}`;
+  await logAudit(leader.teamId, leader.id, "leader.title_set", { from: leader.rank, to: rank });
+  revalidatePath("/", "layout");
+  return { ok: `Saved: ${rankName(rank)}.` };
+}
+
 /** The leader sends one title's email to their own address, to read it in their inbox first. */
 export async function testIncentive(_: FormState, f: FormData): Promise<FormState> {
   const leader = await requireAdmin();

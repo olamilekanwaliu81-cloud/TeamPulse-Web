@@ -22,6 +22,20 @@ describe("incentives", () => {
     expect(html).not.toMatch(/Director|Senior Manager|Executive|₦22,000|₦68,000/);
     expect(html).toContain("18 PV");
   });
+  it("lists every incentive in the book, against the right titles", () => {
+    const titles = (r: number) => offersFor(r).map((o) => o.title).join("|");
+    expect(titles(6)).toContain("Presidential Pursuit");
+    expect(titles(11)).toContain("Silverado");
+    expect(titles(9)).not.toContain("President's Team consistency cash");
+    expect(offersFor(10).find((o) => o.title.includes("consistency cash"))?.reward).toBe("₦1,200,000 or ₦2,400,000");
+    expect(offersFor(16).find((o) => o.title.includes("development bonus"))?.reward).toBe("up to ₦40,320,000");
+    expect(titles(12)).toContain("Top Up");
+    expect(titles(13)).not.toContain("Profit Sharing");
+    expect(titles(14)).toContain("Profit Sharing");
+  });
+  it("never emails a trip that has already happened", () => {
+    for (const r of [6, 10, 16]) expect(incentiveEmail(r).html).not.toMatch(/Egypt|Amsterdam|Pursuit/);
+  });
   it("is filed under incentives and closes when the book ends", () => {
     expect(kindOf(incentiveEmail(2).subject)).toBe("Incentives");
     expect([offerOpen("2026-12-31"), offerOpen("2027-01-01")]).toEqual([true, false]);

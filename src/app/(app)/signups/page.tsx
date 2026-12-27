@@ -95,6 +95,7 @@ export default async function Signups() {
                   <div className="sub">{ago(c.createdAt)} · {c.state === "ready" ? "Details received, ready to add" : c.state === "details_asked" ? `Waiting for ${by ? firstName(by.name) : "them"}'s details` : "Waiting for your review"}</div>
                 </div>
                 <Link className="btn sm primary" href={`/team/add?claim=${c.id}`}>Add this person</Link>
+                {by?.status === "active" && <Link className="btn sm" href={`/messages/${by.id}`}>Message {firstName(by.name)}</Link>}
                 {c.state === "review" && <form action={askDetails}><input type="hidden" name="id" value={c.id} /><button className="btn sm" type="submit">Ask for details</button></form>}
                 <form action={dismissClaim}><input type="hidden" name="id" value={c.id} /><button className="btn sm bad" type="submit">Dismiss</button></form>
               </div>);

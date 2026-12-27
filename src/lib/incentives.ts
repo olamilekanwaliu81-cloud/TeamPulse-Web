@@ -7,7 +7,8 @@ export const BOOK = { year: 2026, name: "2026 incentives book", endsOn: "2026-12
 
 export const offerOpen = (today: string) => today <= BOOK.endsOn;
 
-export type Offer = { reward: string; title: string; how: string[] };
+/** passed: the event's date has gone by. It is still listed, but never emailed as something to work for. */
+export type Offer = { reward: string; title: string; how: string[]; passed?: boolean };
 
 /** Step-up bonus in naira, by the title stepped up to. */
 const STEP_UP: Record<number, number> = {
@@ -49,7 +50,79 @@ function monthly(rank: number): Offer | null {
 
 const SCHOOL: Offer = {
   reward: "Leadership school invitation, with meals and accommodation paid", title: "Emerald leadership school",
-  how: ["Hold your title 6 months in a row with 25,000 QPV.", "Have 25 new distributors in your Director team, 3 of them sponsored by you.", "You pay your own travel."],
+  how: ["Hold your title 6 months in a row with 25,000 QPV.", "Have 25 new distributors in your Director team, 3 of them sponsored by you.", "You pay your own travel.", "Only if you have not attended a leadership school or business building retreat before. Dates to be advised."],
+};
+
+const NEW_SAPPHIRE_SCHOOL: Offer = {
+  reward: "Leadership school invitation, with meals and accommodation paid", title: "New Sapphire leadership school",
+  how: ["Reach Sapphire Director and stay qualified 3 months in a row.", "You pay your own travel.", "Only if you have not attended a leadership school or business building retreat before. Dates to be advised."],
+};
+
+const PURSUIT: Offer = {
+  reward: "VIP trip to South Africa, travel and accommodation paid", title: "Presidential Pursuit for new Ruby Directors", passed: true,
+  how: ["Step up to Ruby Director for the first time and stay qualified 3 months in a row.", "The trips were in February and August 2026. Only if you have not attended before."],
+};
+
+const EGYPT: Offer = {
+  reward: "Luxury vacation in Egypt, with discounts on air travel and accommodation", title: "World Team and President's Team vacation", passed: true,
+  how: ["Keep your title or step up during the incentive period.", "The trip was 21 to 25 May 2026."],
+};
+
+function amsterdam(rank: number): Offer {
+  const how = rank >= 14
+    ? ["Keep your title: free air travel and accommodation."]
+    : [
+        ...(rank <= 13 ? ["Free accommodation: qualified pay status at your title 4 of the 8 months."] : []),
+        "Free air travel and accommodation: qualified pay status at your title 6 of the 8 months.",
+        "A new 5 Ruby or higher earns both with one more month at the new title. A new 4 Ruby gets free accommodation and 25% of air travel for each extra month, and both in full with 4 of the 8 months.",
+      ];
+  return { reward: "Diamond Experience in Amsterdam", title: "Global Diamond Experience", passed: true, how: [...how, "Counted January to August 2026. The trip was 11 to 15 September 2026."] };
+}
+
+/** President's Team consistency cash, by title: 6 of 12 months, 9 of 12 months. */
+const CASH: Record<number, [number, number]> = {
+  10: [1_200_000, 2_400_000], 11: [1_800_000, 3_600_000], 12: [2_400_000, 4_800_000], 13: [3_600_000, 7_200_000],
+  14: [4_050_000, 8_100_000], 15: [4_800_000, 9_750_000], 16: [6_000_000, 12_000_000],
+};
+/** Emerald Director development bonus: for 8 to 13, 14 to 19, 20 to 29, and 30 or more new Emerald Directors. */
+const developBonus = (rank: number): [number, number, number, number] =>
+  rank <= 11 ? [1_680_000, 2_688_000, 4_032_000, 6_720_000]
+    : rank <= 13 ? [2_688_000, 4_032_000, 6_048_000, 12_096_000]
+      : rank <= 15 ? [4_368_000, 6_720_000, 13_440_000, 26_880_000]
+        : [6_048_000, 8_736_000, 16_800_000, 40_320_000];
+
+function consistencyCash(rank: number): Offer {
+  const [six, nine] = CASH[rank];
+  return {
+    reward: `${naira(six)} or ${naira(nine)}`, title: "President's Team consistency cash",
+    how: [`${naira(six)} for 6 qualified months out of 12, ${naira(nine)} for 9 out of 12, at the title you held in January 2026.`, "Develop 6 or more new Emerald Directors in your President's Team developing group."],
+  };
+}
+
+function emeraldDevelopment(rank: number): Offer {
+  const [a, b, c, d] = developBonus(rank);
+  return {
+    reward: `up to ${naira(d)}`, title: "Emerald Director development bonus",
+    how: [`New Emerald Directors in your developing group: 8 to 13 pays ${naira(a)}, 14 to 19 pays ${naira(b)}, 20 to 29 pays ${naira(c)}, 30 or more pays ${naira(d)}.`, "A new Emerald Director is someone reaching that title for the first time. Paid at the President's Team title you hold in December 2026."],
+  };
+}
+
+function silverado(to: number): Offer {
+  const trip = to >= 16 ? "An exclusive trip on the Silverado yacht" : to >= 14 ? "A trip on the Silverado yacht with other step ups" : "A trip on the Silverado yacht in North America with other step ups";
+  return {
+    reward: trip, title: "Silverado yacht for Diamond step ups",
+    how: [`Step up to ${rankName(to)} and keep it 3 months in a row.`, "Includes return flights for you and your spouse, 4 nights in five-star accommodation, ground transport, private chef and excursions.", "Only if you have not attended before."],
+  };
+}
+
+const TOP_UP: Offer = {
+  reward: "a share of a bonus pool", title: "Diamond Director Top Up bonus",
+  how: ["Keep 1 Diamond Director or higher every month (a new Diamond who earns a step up bonus keeps Diamond status for all the months left in the year).", "Have 6 or more qualified Sapphire Director legs for at least 6 of the 12 months."],
+};
+
+const PROFIT_SHARING: Offer = {
+  reward: "a share of the profit pool", title: "Founder's Profit Sharing Pool",
+  how: ["For 3 Diamond Directors and above who develop leaders and invest in their organisation."],
 };
 
 const THREE_IN_30: Offer = {
@@ -57,9 +130,25 @@ const THREE_IN_30: Offer = {
   how: ["Sponsor 3 new distributors in one sales month, each with 100 PPV that month.", "Do at least 100 PPV yourself in the same month.", "You can earn it again every time you do it."],
 };
 
-export function offersFor(rank: number): Offer[] {
-  return [stepUp(rank), monthly(rank), rank === 5 ? SCHOOL : null, THREE_IN_30].filter((o): o is Offer => o !== null);
+const only = (list: (Offer | null | false)[]) => list.filter((o): o is Offer => !!o);
+
+/** What can be earned by reaching a title. */
+export function toReach(to: number): Offer[] {
+  if (to < 1 || to >= RANKS.length) return [];
+  return only([stepUp(to - 1), to === 6 && NEW_SAPPHIRE_SCHOOL, to === 7 && PURSUIT, to >= 12 && silverado(to)]);
 }
+
+/** What can be earned while holding a title. */
+export function whileHolding(rank: number): Offer[] {
+  return only([monthly(rank), rank === 5 && SCHOOL, rank >= 6 && EGYPT, rank >= 10 && amsterdam(rank), rank >= 10 && consistencyCash(rank), rank >= 10 && emeraldDevelopment(rank), rank >= 12 && TOP_UP, rank >= 14 && PROFIT_SHARING]);
+}
+
+/** Everything that applies to one person: their next title, their own title, and what is open to all. */
+export function offersFor(rank: number): Offer[] {
+  return [...toReach(rank + 1), ...whileHolding(rank), THREE_IN_30];
+}
+
+export const OPEN_TO_ALL = THREE_IN_30;
 
 function encouragement(rank: number): string {
   if (rank === 0) return "Every leader in NeoLife started exactly where you are. Start with one name today. We believe you can do it.";
@@ -69,7 +158,7 @@ function encouragement(rank: number): string {
 }
 
 export function incentiveEmail(rank: number): { subject: string; html: string } {
-  const offers = offersFor(rank);
+  const offers = offersFor(rank).filter((o) => !o.passed);
   const first = offers[0];
   const list = offers.map((o) => `<p style="margin:18px 0 4px"><b>${o.title}: ${o.reward}</b></p><ul>${o.how.map((h) => `<li>${h}</li>`).join("")}</ul>`).join("");
   return {

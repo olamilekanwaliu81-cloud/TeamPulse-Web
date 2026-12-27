@@ -40,3 +40,7 @@ it("counts every plan email as the yearly plan", () => {
     expect(kindOf(s)).toBe("Yearly plan");
   expect(kindOf("Reminder: My plan")).toBe("Check-in reminders");
 });
+
+it("files message notices under messages", () => {
+  for (const s of ["Your team leader sent you a message", "Ada Bello sent you a message"]) expect(kindOf(s)).toBe("Messages");
+});

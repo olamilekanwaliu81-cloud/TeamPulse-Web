@@ -69,6 +69,7 @@ export default async function Member({ params, searchParams }: { params: Promise
         {admin && m.id !== viewer.id && (<>
           <div className="inline" style={{ marginTop: 18 }}>
             {m.status === "invited" && <ResendButton memberId={m.id} label="Resend welcome email" className="btn primary" />}
+            {m.status === "active" && m.role === "member" && <Link className="btn primary" href={`/messages/${m.id}`}>Send a message</Link>}
             {m.status === "active" && <ResetPasswordButton memberId={m.id} />}
             {m.role === "member" && m.status !== "inactive" && <form action={deactivateMember}><input type="hidden" name="id" value={m.id} /><button className="btn" type="submit">Make inactive</button></form>}
             {m.role === "member" && m.status === "inactive" && <form action={reactivateMember}><input type="hidden" name="id" value={m.id} /><button className="btn primary" type="submit">Make active again</button></form>}

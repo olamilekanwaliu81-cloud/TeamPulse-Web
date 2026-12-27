@@ -1,12 +1,13 @@
 // What kind of email something is, and totals per kind. Pure: no database. Tested in mail-kinds.test.ts.
 
-export const KINDS = ["Welcome", "Check-in reminders", "Invites", "Sign-up requests", "Password reset", "Email confirmation", "Yearly plan", "Incentives", "Other"] as const;
+export const KINDS = ["Welcome", "Check-in reminders", "Invites", "Sign-up requests", "Password reset", "Email confirmation", "Yearly plan", "Incentives", "Messages", "Other"] as const;
 export type Kind = (typeof KINDS)[number];
 
 export function kindOf(subject: string): Kind {
   const s = subject.toLowerCase();
   if (s.startsWith("welcome")) return "Welcome";
   if (s.includes("neolife incentive:")) return "Incentives";
+  if (s.endsWith("sent you a message")) return "Messages";
   if (s.startsWith("reset your teampulse")) return "Password reset";
   if (s.startsWith("confirm your email")) return "Email confirmation";
   if (/^(your|reminder: upload your|last reminder: your) 2027 |^your goal for /.test(s)) return "Yearly plan";
