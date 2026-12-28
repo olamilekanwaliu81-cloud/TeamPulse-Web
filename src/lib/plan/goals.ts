@@ -303,6 +303,8 @@ export type MonthPlan = {
   weeks: string[];
   /** What was carried over or changed because of last month's report. */
   changes: string[];
+  /** A few words of encouragement drawn from their own target and reason. */
+  motivation?: string;
 };
 
 const FOCUS = ["Build the habit: daily prospecting, follow-up and your first recruits", "Build the team: train new people and pick future leaders", "Build leaders: give them responsibility and coach them", "Duplicate and finish: let your leaders run activities, then review the year"];
@@ -406,7 +408,12 @@ export function monthPlan(g: Goals, rank: number, month: number, last?: Report &
     const first = i === 1 ? "Do your PPV and write your prospect list; " : i === 4 ? "Close every open follow-up and record your results; " : "";
     return `Week ${i}: ${first}${bits.join(", ")}.`;
   });
-  return { month, name: MONTH_NAMES[month - 1], focus: FOCUS[q], personal, team, qpv, prospects, presentations, followups, tasks, weeks, changes };
+  return { month, name: MONTH_NAMES[month - 1], focus: FOCUS[q], personal, team, qpv, prospects, presentations, followups, tasks, weeks, changes, motivation: motivate(g) };
+}
+
+export function motivate(g: Goals): string {
+  const aim = g.levelWant !== undefined ? `You are building towards ${rankName(g.levelWant)}.` : "You have set your goal for the year.";
+  return g.why ? `${aim} Remember why: "${short(g.why)}". This month is one real step closer.` : `${aim} This month is one real step closer. Start today.`;
 }
 
 /** One practical next step for the difficulty a member described. */

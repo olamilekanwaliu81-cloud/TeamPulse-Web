@@ -8,7 +8,7 @@ import type { User } from "@/lib/users";
 import { draftMonth, ensureRead, monthsOf, waiting, type MonthBody, type MonthRow, type ReviewBody } from "@/lib/plan/months";
 import { dmy } from "@/lib/format";
 import { dmyDay } from "@/lib/checkins";
-import { MONTH_NAMES, SELF_APPROVE_RANK, goalMonth, hasGoals, targetsDone, type Goals, type Report } from "@/lib/plan/goals";
+import { MONTH_NAMES, SELF_APPROVE_RANK, canApprove, goalMonth, hasGoals, targetsDone, type Goals, type Report } from "@/lib/plan/goals";
 import { planOf, teamPlans, type Plan } from "@/lib/plan/store";
 import { dueDay } from "@/lib/plan/mail";
 import { saveGoals, sendReport, uploadPlan } from "@/app/actions/plan";
@@ -29,7 +29,7 @@ function Review({ r }: { r: ReviewBody }) {
   return (
     <section className="card" style={card}>
       <h3>Goal review</h3>
-      <p className="sub">From your uploaded plan and your section 3 targets, checked and approved before it was sent.</p>
+      <p className="sub">From your uploaded plan and your section 3 targets.</p>
       {r.note && <p className="notice">{r.note}</p>}
       <ReviewSections strengths={r.strengths} work={r.work} />
       <p className="rule" style={{ marginTop: 12 }}>{r.encouragement}</p>
@@ -54,12 +54,15 @@ function Targets({ g }: { g: Goals }) {
   );
 }
 
-function Months({ u, goals, rows, open }: { u: User; goals: Goals; rows: Map<number, MonthRow>; open: number }) {
+/** `previews` shows months not yet sent. Only someone who can approve them may see those. */
+function Months({ u, goals, rows, open, previews }: { u: User; goals: Goals; rows: Map<number, MonthRow>; open: number; previews: boolean }) {
+  const months = Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => previews || rows.get(m)?.sentAt);
+  if (!months.length) return null;
   return (
     <section className="card" style={card}>
       <h3>Month by month</h3>
-      <p className="sub">January&apos;s goal is sent on 30 December and each later month on the 15th of the month before, after it is approved. Months marked &ldquo;preview&rdquo; can still change with your monthly report.</p>
-      {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
+      <p className="sub">January&apos;s goal comes on 30 December and each later month on the 15th of the month before.{previews ? " Months marked “preview” are not sent yet and can still change." : " Your monthly report shapes the next one."}</p>
+      {months.map((m) => {
         const row = rows.get(m);
         const sent = row?.sentAt && row.body ? (row.body as MonthBody) : undefined;
         const p = sent ?? draftMonth(u, goals, rows, m);
@@ -68,6 +71,7 @@ function Months({ u, goals, rows, open }: { u: User; goals: Goals; rows: Map<num
             <summary><b>{p.name}</b> <span className="sub">{p.personal} recruit{p.personal === 1 ? "" : "s"}{p.team ? ` · ${p.team} team` : ""}{p.qpv ? ` · ${p.qpv.toLocaleString("en-US")} QPV` : ""}</span> {!sent && <span className="pill">preview</span>}{row?.report && <span className="pill good">reported</span>}</summary>
             <p className="sub" style={{ margin: "8px 0" }}>{p.focus}.</p>
             {sent?.note && <p className="notice">{sent.note}</p>}
+            {p.motivation && <p className="rule">{p.motivation}</p>}
             {p.changes.length > 0 && <><p><b>Adjusted after your report</b></p><ul>{p.changes.map((t) => <li key={t}>{t}</li>)}</ul></>}
             <p><b>What to do</b></p><ul>{p.tasks.map((t) => <li key={t}>{t}</li>)}</ul>
             <p style={{ marginTop: 8 }}><b>Week by week</b></p><ul>{p.weeks.map((t) => <li key={t}>{t}</li>)}</ul>
@@ -111,7 +115,8 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
     const found = await planOf(m.id);
     const plan = found && (await ensureRead(m, found));
     const rows = await monthsOf(m.id);
-    const review = rows.get(0)?.body as ReviewBody | null | undefined;
+    const mayApprove = canApprove(viewer, m.id);
+    const review = mayApprove || rows.get(0)?.sentAt ? (rows.get(0)?.body as ReviewBody | null | undefined) : undefined;
     return (
       <>
         <div className="head"><div><h2>{m.name}: 2027 plan</h2><p className="sub" style={{ margin: "2px 0 0" }}>{rankName(m.rank)}</p></div><Link className="btn" href="/plan">Back</Link></div>
@@ -123,7 +128,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         {plan?.submittedAt ? <>
           {viewer.role === "admin" && <p style={{ marginTop: 14 }}><Link className="btn primary" href="/plan/approve">Review and approve</Link></p>}
           {review && <Review r={review} />}
-          <Months u={m} goals={plan.data} rows={rows} open={goalMonth(realToday())} />
+          <Months u={m} goals={plan.data} rows={rows} open={goalMonth(realToday())} previews={mayApprove} />
           {[...rows.values()].filter((r) => r.report).sort((a, b) => b.month - a.month).map((r) => (
             <section className="card" style={card} key={r.month}><h3>{MONTH_NAMES[r.month - 1]} report</h3>
               <p>Recruited {r.report!.personal} · team {r.report!.team ?? "—"} · {r.report!.qpv} QPV · spoke to {r.report!.prospects ?? "—"}</p>
@@ -198,8 +203,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       </section>
 
       {reportFor > 0 && <ReportForm month={reportFor} report={rows.get(reportFor)?.report} />}
-      {plan?.submittedAt && review && <><Review r={review} /><Months u={viewer} goals={g} rows={rows} open={current} /></>}
-      {plan?.submittedAt && !review && !approves && <p className="notice">Your plan is in. Your review and month by month goals appear here once your team leader approves them.</p>}
+      {plan?.submittedAt && review && <Review r={review} />}
+      {plan?.submittedAt && <Months u={viewer} goals={g} rows={rows} open={current} previews={approves && !!review} />}
+      {plan?.submittedAt && !review && !approves && <p className="notice">Your plan is in. The breakdown of your goal will appear here and come to your email when it is ready.</p>}
 
       {mine.length > 0 && (
         <section className="card" style={card}>

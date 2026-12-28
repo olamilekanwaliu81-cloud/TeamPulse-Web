@@ -43,7 +43,7 @@ const REMINDERS: [subject: string, body: string][] = [
 ];
 
 export const sendSaved = (u: User) => sendOnce(u, "saved", `Your ${PLAN_YEAR} goals are saved`,
-  `<p>Your plan has arrived and is saved on your account.</p><p>${canApprove(u, u.id) ? "Read your review and your monthly goal on TeamPulse, then approve them yourself." : "Your team leader will go through your review and your monthly goal. You will get them by email once they are approved."}</p>`, "See my plan");
+  `<p>Your plan has arrived and is saved on your account.</p><p>${canApprove(u, u.id) ? "Read your review and your monthly goal on TeamPulse, then approve them yourself." : "The breakdown of your goal will be sent to you by email, and you will see it on TeamPulse."}</p>`, "See my plan");
 
 const items = (list: string[]) => `<ul>${list.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
 const note = (x?: string) => (x ? `<p><b>Note:</b> ${esc(x)}</p>` : "");
@@ -61,6 +61,7 @@ export async function sendApproved(u: User, month: number, body: ReviewBody | Mo
     const targets = [`${p.personal} personal recruit${p.personal === 1 ? "" : "s"}`, p.team ? `${p.team} team recruits` : "", p.qpv ? `${p.qpv.toLocaleString("en-US")} QPV` : ""].filter(Boolean).join(" · ");
     subject = `Your goal for ${p.name} ${PLAN_YEAR}`;
     html = `${note(p.note)}<p><b>This is your goal for ${p.name}:</b> ${esc(targets)}</p><p><i>${esc(p.focus)}.</i></p>
+      ${p.motivation ? `<p>${esc(p.motivation)}</p>` : ""}
       ${p.changes.length ? `<p><b>Adjusted after your report</b></p>${items(p.changes)}` : ""}<p><b>What to do</b></p>${items(p.tasks)}<p><b>Week by week</b></p>${items(p.weeks)}<p>You can do this. Start today.</p>`;
   }
   // Approving again is allowed (a new upload, or a correction), so this is not limited to once.

@@ -9,6 +9,7 @@ import { RANKS, firstName, pvText, rankName } from "@/lib/rules";
 import { monthStatus } from "@/lib/ranks";
 import { ago } from "@/lib/format";
 import { Avatar } from "@/components/Avatar";
+import { MyGoal } from "@/components/MyGoal";
 import { Icon } from "@/components/Icons";
 import { ColumnChart, Donut, PanelTitle, RankLadder, StatCard, StatusPill, WeekPanel, greeting } from "@/components/ui";
 import { KEY_COLOR } from "@/lib/calendar";
@@ -102,6 +103,8 @@ export default async function Dashboard() {
           <p style={{ margin: "4px 0 0" }}>{mailProblem(welcome.get(unsent[0].email.toLowerCase())?.status, welcome.get(unsent[0].email.toLowerCase())?.error)} Find them under &quot;Invited, no login yet&quot; below and press Resend once it is fixed.</p>
         </div>
       )}
+
+      <MyGoal userId={u.id} />
 
       {members.length === 0 ? (
         <section className="card" style={{ maxWidth: 680 }}>

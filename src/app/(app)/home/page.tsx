@@ -9,6 +9,7 @@ import { RANKS, firstName, pvText, rankName } from "@/lib/rules";
 import { monthStatus, nextRank, statusText } from "@/lib/ranks";
 import { dmy } from "@/lib/format";
 import { Avatar } from "@/components/Avatar";
+import { MyGoal } from "@/components/MyGoal";
 import { PanelTitle, RankLadder, StatCard, WeekPanel, greeting } from "@/components/ui";
 
 export const metadata = { title: "Home" };
@@ -50,6 +51,8 @@ export default async function Home() {
       <div className={status.state === "qualified" ? "rule" : "notice bad"} role="status" style={status.state === "title_only" && !status.noPpv ? { background: "var(--orange-soft)", borderColor: "var(--orange)" } : status.state === "unreported" ? { background: "var(--accent-soft)", borderColor: "var(--accent)" } : undefined}>
         <b style={{ color: tx.tone === "good" ? "var(--accent)" : tx.tone === "warn" ? "var(--warn)" : tx.tone === "bad" ? "var(--bad)" : "var(--accent)" }}>{tx.headline}.</b> {tx.detail}
       </div>
+
+      <MyGoal userId={u.id} />
 
       <div className="dgrid">
         <section className="card c5"><PanelTitle href="/checkins" link="Open">Check-ins this month</PanelTitle>

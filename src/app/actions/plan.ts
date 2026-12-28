@@ -36,7 +36,7 @@ export async function uploadPlan(_: FormState, f: FormData): Promise<FormState> 
   await savePlan(u, data, { name: file.name.slice(-120), type, bytes });
   after(() => sendSaved(u));
   revalidatePath("/plan");
-  const next = !targetsDone(data) ? "Now check section 3 and save your targets." : canApprove(u, u.id) ? "You can now review and approve it." : "Your leader will approve your review.";
+  const next = !targetsDone(data) ? "Now check section 3 and save your targets." : canApprove(u, u.id) ? "You can now review and approve it." : "The breakdown of your goal will be sent to you.";
   return { ok: hasGoals(read) ? `Saved. Your answers were read from the file. ${next}` : `Your file is saved, but we found no answers we could read in it. ${next}` };
 }
 
