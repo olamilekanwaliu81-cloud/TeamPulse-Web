@@ -2,7 +2,7 @@ import { RANKS } from "../rules";
 import { readFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { afterUpload, analyze, approvalDue, goalMonth, levelOf, monthPlan, num, sendDay, targetsDone } from "./goals";
+import { afterUpload, analyze, approvalDue, canApprove, sections, goalMonth, levelOf, monthPlan, num, sendDay, targetsDone } from "./goals";
 import { goalsFromLines } from "./text";
 import { goalsFromPdf } from "./read";
 
@@ -160,5 +160,20 @@ describe("the goal month", () => {
     expect(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-05"].map(approvalDue)).toEqual([0, 1, 1, 0, 0]);
     expect(["2027-01-12", "2027-01-13", "2027-01-15", "2027-01-16"].map(approvalDue)).toEqual([0, 2, 2, 0]);
     expect(approvalDue("2027-12-14")).toBe(0);
+  });
+});
+
+describe("approval and layout", () => {
+  it("lets the leader approve anyone, and Emerald Director upwards their own only", () => {
+    expect(canApprove({ id: "a", role: "admin", rank: 0 }, "b")).toBe(true);
+    expect(canApprove({ id: "a", role: "member", rank: 5 }, "a")).toBe(true);
+    expect(canApprove({ id: "a", role: "member", rank: 7 }, "b")).toBe(false);
+    expect(canApprove({ id: "a", role: "member", rank: 4 }, "a")).toBe(false);
+  });
+
+  it("puts review points under headings without losing any", () => {
+    const points = ["You wrote down why you are building.", "You aim to grow your monthly earnings from ₦1 to ₦2.", "You have a clear target: Director.", "Your daily prospecting number reaches it.", "Your leaders goal: 2.", "Something typed by hand"];
+    expect(sections(points).map((s) => s.title)).toEqual(["Your targets", "Money", "Daily and weekly actions", "Your team and leaders", "Your reason and habits", "Also"]);
+    expect(sections(points).flatMap((s) => s.points)).toHaveLength(points.length);
   });
 });

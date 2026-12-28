@@ -6,7 +6,7 @@ import { firstName } from "../rules";
 import { realToday } from "../clock";
 import { parseDay, dmyDay, ymd, type Day } from "../checkins";
 import { toUser, type User, type UserRow } from "../users";
-import { MONTH_NAMES, PLAN_YEAR, approvalDue, goalMonth, sendDay, type Goals } from "./goals";
+import { MONTH_NAMES, PLAN_YEAR, approvalDue, canApprove, goalMonth, sections, sendDay, type Goals } from "./goals";
 import { markSent, teamMonthRows, waiting, type MonthBody, type ReviewBody } from "./months";
 
 /** Days the member is given to upload the plan after first downloading it. */
@@ -43,10 +43,11 @@ const REMINDERS: [subject: string, body: string][] = [
 ];
 
 export const sendSaved = (u: User) => sendOnce(u, "saved", `Your ${PLAN_YEAR} goals are saved`,
-  `<p>Your plan has arrived and is saved on your account.</p><p>Your team leader will go through your review and your monthly goal. You will get them by email once they are approved.</p>`, "See my plan");
+  `<p>Your plan has arrived and is saved on your account.</p><p>${canApprove(u, u.id) ? "Read your review and your monthly goal on TeamPulse, then approve them yourself." : "Your team leader will go through your review and your monthly goal. You will get them by email once they are approved."}</p>`, "See my plan");
 
 const items = (list: string[]) => `<ul>${list.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
-const note = (x?: string) => (x ? `<p><b>From your team leader:</b> ${esc(x)}</p>` : "");
+const note = (x?: string) => (x ? `<p><b>Note:</b> ${esc(x)}</p>` : "");
+const part = (title: string, points: string[]) => (points.length ? `<h2 style="font-size:17px;margin:22px 0 6px">${title}</h2>${sections(points).map((s) => `<p style="margin:14px 0 4px"><b>${esc(s.title)}</b></p>${items(s.points)}`).join("")}` : "");
 
 /** Sends an approved review (month 0) or monthly goal, and records that it went. */
 export async function sendApproved(u: User, month: number, body: ReviewBody | MonthBody): Promise<boolean> {
@@ -54,7 +55,7 @@ export async function sendApproved(u: User, month: number, body: ReviewBody | Mo
   if (month === 0) {
     const a = body as ReviewBody;
     subject = `Your ${PLAN_YEAR} goal review`;
-    html = `${note(a.note)}${a.strengths.length ? `<p><b>What is good</b></p>${items(a.strengths)}` : ""}${a.work.length ? `<p><b>Work on these</b></p>${items(a.work)}` : ""}<p>${esc(a.encouragement)}</p>`;
+    html = `${note(a.note)}${part("What is good", a.strengths)}${part("Areas to work on", a.work)}<p style="margin-top:22px">${esc(a.encouragement)}</p>`;
   } else {
     const p = body as MonthBody;
     const targets = [`${p.personal} personal recruit${p.personal === 1 ? "" : "s"}`, p.team ? `${p.team} team recruits` : "", p.qpv ? `${p.qpv.toLocaleString("en-US")} QPV` : ""].filter(Boolean).join(" · ");
@@ -83,7 +84,7 @@ export async function runPlanJob(today: Day): Promise<{ reminders: number; month
   const current = goalMonth(today);
   let reminders = 0, monthly = 0, asked = 0, leaders = 0;
   const teams = new Map<string, Awaited<ReturnType<typeof teamMonthRows>>>();
-  const pending = new Map<string, number>();
+  const pending = new Map<string, number>(), own: User[] = [];
   for (const r of rows) {
     const u = toUser(r);
     if (!r.submitted_at) {
@@ -101,7 +102,10 @@ export async function runPlanJob(today: Day): Promise<{ reminders: number; month
       && (await sendOnce(u, `ask${current}`, `How did ${MONTH_NAMES[current - 1]} go?`,
         `<p>Tell us what you achieved in ${MONTH_NAMES[current - 1]} and what you did not. Your next monthly goal is adjusted from your answer, so please send it before the 13th.</p>`, "Send my report"))) { asked++; await pause(); }
     const next = approvalDue(today);
-    if (next && (waiting(mine?.get(next), r.submitted_at) || waiting(mine?.get(0), r.submitted_at))) pending.set(u.teamId, (pending.get(u.teamId) ?? 0) + 1);
+    if (next && (waiting(mine?.get(next), r.submitted_at) || waiting(mine?.get(0), r.submitted_at))) {
+      if (u.role !== "admin" && canApprove(u, u.id)) own.push(u);
+      else pending.set(u.teamId, (pending.get(u.teamId) ?? 0) + 1);
+    }
   }
   const month = approvalDue(today);
   if (month) {
@@ -109,6 +113,12 @@ export async function runPlanJob(today: Day): Promise<{ reminders: number; month
       const [boss] = await db()<UserRow[]>`select * from users where team_id = ${teamId} and role = 'admin' and status = 'active' limit 1`;
       if (boss && (await sendOnce(toUser(boss), `lead${month}`, `${MONTH_NAMES[month - 1]} goals are ready for your approval`,
         `<p>${count} ${count === 1 ? "person is" : "people are"} waiting. Check each one and approve it, so it reaches them on ${month === 1 ? "30 December" : "the 15th"}.</p>`, "Review and approve", "/plan/approve"))) { leaders++; await pause(); }
+    }
+  }
+  if (month) {
+    for (const u of own) {
+      if (await sendOnce(u, `lead${month}`, `Your ${MONTH_NAMES[month - 1]} goal is ready for your approval`,
+        `<p>Read it, change anything you like and approve it, so it reaches you on ${month === 1 ? "30 December" : "the 15th"}.</p>`, "Review and approve", "/plan/approve")) { leaders++; await pause(); }
     }
   }
   return { reminders, monthly, asked, leaders };

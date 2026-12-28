@@ -3,7 +3,7 @@
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { afterUpload, goalMonth, levelOf, num, sendDay, targetsDone, type Goals, type Report, hasGoals } from "@/lib/plan/goals";
+import { afterUpload, canApprove, goalMonth, levelOf, num, sendDay, targetsDone, type Goals, type Report, hasGoals } from "@/lib/plan/goals";
 import { goalsFromPdf } from "@/lib/plan/read";
 import { planOf, savePlan, saveTargets } from "@/lib/plan/store";
 import { sendApproved, sendSaved } from "@/lib/plan/mail";
@@ -36,7 +36,7 @@ export async function uploadPlan(_: FormState, f: FormData): Promise<FormState> 
   await savePlan(u, data, { name: file.name.slice(-120), type, bytes });
   after(() => sendSaved(u));
   revalidatePath("/plan");
-  const next = targetsDone(data) ? "Your leader will approve your review." : "Now check section 3 and save your targets.";
+  const next = !targetsDone(data) ? "Now check section 3 and save your targets." : canApprove(u, u.id) ? "You can now review and approve it." : "Your leader will approve your review.";
   return { ok: hasGoals(read) ? `Saved. Your answers were read from the file. ${next}` : `Your file is saved, but we found no answers we could read in it. ${next}` };
 }
 
@@ -71,9 +71,9 @@ export async function sendReport(_: FormState, f: FormData): Promise<FormState> 
 
 export async function approvePlan(_: FormState, f: FormData): Promise<FormState> {
   const me = await requireUser();
-  if (me.role !== "admin") return { error: "Only the team leader can approve." };
   const u = (await teamMembers(me.teamId)).find((x) => x.id === String(f.get("user")));
   const month = Number(f.get("month"));
+  if (u && !canApprove(me, u.id)) return { error: "You cannot approve this plan." };
   if (!u || u.status === "inactive" || !Number.isInteger(month) || month < 0 || month > 12) return { error: "That plan could not be found." };
   const plan = await planOf(u.id);
   if (!plan?.submittedAt) return { error: "This person has not uploaded a plan." };
@@ -90,6 +90,6 @@ export async function approvePlan(_: FormState, f: FormData): Promise<FormState>
   await saveApproved(u, month, body);
   revalidatePath("/plan/approve");
   revalidatePath("/plan");
-  if (month > 0 && realToday() < sendDay(month)) return { ok: `Approved. It goes to ${firstName(u.name)} on ${month === 1 ? "30 December" : "the 15th"}.` };
-  return (await sendApproved(u, month, body)) ? { ok: `Approved and sent to ${firstName(u.name)}.` } : { ok: "Approved. The email did not go out; the daily job will try again tomorrow." };
+  if (month > 0 && realToday() < sendDay(month)) return { ok: `Approved. It goes to ${u.id === me.id ? "you" : firstName(u.name)} on ${month === 1 ? "30 December" : "the 15th"}.` };
+  return (await sendApproved(u, month, body)) ? { ok: `Approved and sent to ${u.id === me.id ? "your email" : firstName(u.name)}.` } : { ok: "Approved. The email did not go out; the daily job will try again tomorrow." };
 }

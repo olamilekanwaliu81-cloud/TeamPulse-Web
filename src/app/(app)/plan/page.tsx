@@ -5,14 +5,15 @@ import { scopeFor, teamMembers } from "@/lib/users";
 import { RANKS, firstName, rankName } from "@/lib/rules";
 import { realToday } from "@/lib/clock";
 import type { User } from "@/lib/users";
-import { draftMonth, ensureRead, monthsOf, type MonthBody, type MonthRow, type ReviewBody } from "@/lib/plan/months";
+import { draftMonth, ensureRead, monthsOf, waiting, type MonthBody, type MonthRow, type ReviewBody } from "@/lib/plan/months";
 import { dmy } from "@/lib/format";
 import { dmyDay } from "@/lib/checkins";
-import { MONTH_NAMES, goalMonth, hasGoals, targetsDone, type Goals, type Report } from "@/lib/plan/goals";
+import { MONTH_NAMES, SELF_APPROVE_RANK, goalMonth, hasGoals, targetsDone, type Goals, type Report } from "@/lib/plan/goals";
 import { planOf, teamPlans, type Plan } from "@/lib/plan/store";
 import { dueDay } from "@/lib/plan/mail";
 import { saveGoals, sendReport, uploadPlan } from "@/app/actions/plan";
 import { ActionForm } from "@/components/ActionForm";
+import { ReviewSections } from "@/components/ReviewSections";
 
 export const metadata = { title: "2027 Plan" };
 
@@ -28,10 +29,9 @@ function Review({ r }: { r: ReviewBody }) {
   return (
     <section className="card" style={card}>
       <h3>Goal review</h3>
-      <p className="sub">From your uploaded plan and your section 3 targets, approved by your team leader.</p>
+      <p className="sub">From your uploaded plan and your section 3 targets, checked and approved before it was sent.</p>
       {r.note && <p className="notice">{r.note}</p>}
-      {r.strengths.length > 0 && <><p><b>What is good</b></p><ul>{r.strengths.map((x) => <li key={x}>{x}</li>)}</ul></>}
-      {r.work.length > 0 && <><p style={{ marginTop: 10 }}><b>Areas to work on</b></p><ul>{r.work.map((x) => <li key={x}>{x}</li>)}</ul></>}
+      <ReviewSections strengths={r.strengths} work={r.work} />
       <p className="rule" style={{ marginTop: 12 }}>{r.encouragement}</p>
     </section>
   );
@@ -58,7 +58,7 @@ function Months({ u, goals, rows, open }: { u: User; goals: Goals; rows: Map<num
   return (
     <section className="card" style={card}>
       <h3>Month by month</h3>
-      <p className="sub">January&apos;s goal is sent on 30 December and each later month on the 15th of the month before, after your leader approves it. Months marked &ldquo;preview&rdquo; can still change with your monthly report.</p>
+      <p className="sub">January&apos;s goal is sent on 30 December and each later month on the 15th of the month before, after it is approved. Months marked &ldquo;preview&rdquo; can still change with your monthly report.</p>
       {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
         const row = rows.get(m);
         const sent = row?.sentAt && row.body ? (row.body as MonthBody) : undefined;
@@ -142,6 +142,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const review = rows.get(0)?.sentAt ? (rows.get(0)!.body as ReviewBody) : undefined;
   // The report is for the month under way; if it has no goal yet, for the one just ended.
   const reportFor = current && rows.get(current)?.sentAt ? current : current > 1 && rows.get(current - 1)?.sentAt ? current - 1 : 0;
+  const selfApproves = viewer.rank >= SELF_APPROVE_RANK;
+  const approves = viewer.role === "admin" || selfApproves;
+  const needsMine = approves && !!plan?.submittedAt && (waiting(rows.get(0), plan.submittedAt) || (current > 0 && waiting(rows.get(current), plan.submittedAt)));
   const level = (name: string, label: string, value: number | undefined) => (
     <div className="field"><label htmlFor={`g-${name}`}>{label}</label>
       <select id={`g-${name}`} key={value ?? ""} name={name} defaultValue={value === undefined ? "" : rankName(value)}>
@@ -154,6 +157,13 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <div className="head"><div><h2>My 2027 Plan</h2><p className="sub" style={{ margin: "2px 0 0" }}>Download, fill in, upload. Your goals are kept here all year.</p></div>{status(plan ?? undefined)}</div>
+      {needsMine && (
+        <section className="card" style={card}>
+          <h3>Your own goal is waiting for your approval</h3>
+          <p className="sub">As {rankName(viewer.rank)} you can read it, change it and approve it yourself.</p>
+          <p><Link className="btn primary" href="/plan/approve">Review and approve my goal</Link></p>
+        </section>
+      )}
       {plan?.downloadedAt && !plan.submittedAt && <p className="notice bad">Fill your plan and upload it by <b>{dmyDay(dueDay(plan.downloadedAt))}</b>.</p>}
 
       <section className="card" style={card}>
@@ -189,7 +199,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
 
       {reportFor > 0 && <ReportForm month={reportFor} report={rows.get(reportFor)?.report} />}
       {plan?.submittedAt && review && <><Review r={review} /><Months u={viewer} goals={g} rows={rows} open={current} /></>}
-      {plan?.submittedAt && !review && <p className="notice">Your plan is in. Your review and month by month goals appear here once your team leader approves them.</p>}
+      {plan?.submittedAt && !review && !approves && <p className="notice">Your plan is in. Your review and month by month goals appear here once your team leader approves them.</p>}
 
       {mine.length > 0 && (
         <section className="card" style={card}>

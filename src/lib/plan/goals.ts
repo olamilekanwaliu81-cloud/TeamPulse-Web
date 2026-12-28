@@ -109,6 +109,31 @@ export const hasGoals = (g: Goals) => Object.entries(g).some(([k, v]) => !FLAGS.
 
 export type Advice = { strengths: string[]; work: string[]; encouragement: string };
 
+/** Emerald Director and above read and approve their own goals. The team leader can approve anyone's. */
+export const SELF_APPROVE_RANK = 5;
+export const canApprove = (me: { id: string; role: string; rank: number }, userId: string) => me.role === "admin" || (me.id === userId && me.rank >= SELF_APPROVE_RANK);
+
+/** The headings a review is laid out under, in the order shown. The first pattern that matches claims a point. */
+const HEADINGS: [title: string, order: number, test: RegExp][] = [
+  ["Your reason and habits", 4, /^(You wrote down why|Write a clear reason|Your reason|You described who|Write who you|Habits you|Name the habits|Lessons you|You wrote that this held|Watch what takes|You wrote your commitment|Write your commitment|You looked back)/],
+  ["Numbers to check", 5, /^(Check your|Quarter \d|Your leader numbers)/],
+  ["Money", 1, /monthly earnings|^Money plan|^Save something/],
+  ["Daily and weekly actions", 2, /daily|every day|each day|^You have weekly|activity targets|first action|^Follow-up|^Prospecting:/i],
+  ["Your targets", 0, /target|level|people in your team|aiming for|Section 3|section 3|QPV|very big jump|Set your sights|needs more than|all four quarters|read your uploaded/],
+  ["Your team and leaders", 3, /recruit|team|leader|develop|people|Duplication/i],
+];
+
+/** A review's points gathered under headings. Works on edited wording too: what fits nowhere goes under "Also". */
+export function sections(points: string[]): { title: string; points: string[] }[] {
+  const out = new Map<string, { order: number; points: string[] }>();
+  for (const p of points) {
+    const [title, order] = HEADINGS.find((h) => h[2].test(p)) ?? ["Also", 9];
+    if (!out.has(title)) out.set(title, { order, points: [] });
+    out.get(title)!.points.push(p.replace(/\.{4,}$/, "...").replace(/(?<!\.)\.\.$/, "."));
+  }
+  return [...out].sort((a, b) => a[1].order - b[1].order).map(([title, v]) => ({ title, points: v.points }));
+}
+
 const n = (x: number) => x.toLocaleString("en-US");
 
 export function analyze(g: Goals, name: string, rank: number): Advice {

@@ -3,11 +3,12 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { teamMembers } from "@/lib/users";
 import { realToday } from "@/lib/clock";
-import { MONTH_NAMES, PLAN_YEAR, goalMonth } from "@/lib/plan/goals";
+import { MONTH_NAMES, PLAN_YEAR, SELF_APPROVE_RANK, canApprove, goalMonth } from "@/lib/plan/goals";
 import { teamPlans } from "@/lib/plan/store";
 import { draftMonth, draftReview, ensureRead, teamMonthRows, waiting } from "@/lib/plan/months";
 import { approvePlan } from "@/app/actions/plan";
 import { ActionForm } from "@/components/ActionForm";
+import { ReviewSections } from "@/components/ReviewSections";
 
 export const metadata = { title: "Approve goals" };
 
@@ -22,11 +23,12 @@ function monthToPrepare(today: string) {
 
 export default async function ApprovePage() {
   const viewer = await requireUser();
-  if (viewer.role !== "admin") notFound();
+  if (viewer.role !== "admin" && viewer.rank < SELF_APPROVE_RANK) notFound();
   const [members, plans, rows] = await Promise.all([teamMembers(viewer.teamId), teamPlans(viewer.teamId), teamMonthRows(viewer.teamId)]);
   const month = monthToPrepare(realToday());
   const items = [];
-  for (const u of [...members].sort((a, b) => a.name.localeCompare(b.name))) {
+  // Your own goal comes first.
+  for (const u of members.filter((x) => canApprove(viewer, x.id)).sort((a, b) => Number(b.id === viewer.id) - Number(a.id === viewer.id) || a.name.localeCompare(b.name))) {
     let plan = plans.get(u.id);
     if (u.status === "inactive" || !plan?.submittedAt) continue;
     const mine = rows.get(u.id);
@@ -41,7 +43,7 @@ export default async function ApprovePage() {
   );
   return (
     <>
-      <div className="head"><div><h2>Approve goals</h2><p className="sub" style={{ margin: "2px 0 0" }}>Nothing reaches a member until you approve it. One line in a box is one point; edit or delete as you like.</p></div><Link className="btn" href="/plan">Back</Link></div>
+      <div className="head"><div><h2>Approve goals</h2><p className="sub" style={{ margin: "2px 0 0" }}>Nothing is sent until you approve it. Read it first; open “Edit the wording” only if you want to change something.</p></div><Link className="btn" href="/plan">Back</Link></div>
       {!items.length && <p className="notice">Nothing is waiting for you.</p>}
       {items.map(({ u, plan, mine, review, monthly }) => {
         const r = review ? draftReview(u, plan.data) : undefined;
@@ -49,15 +51,20 @@ export default async function ApprovePage() {
         const last = monthly ? mine?.get(month - 1)?.report : undefined;
         return (
           <section className="card" style={card} key={u.id}>
-            <h3>{u.name}</h3>
+            <h3>{u.id === viewer.id ? `${u.name} (your own goal)` : u.name}</h3>
             <p className="sub"><a className="link" href={`/plan-files/uploaded?user=${u.id}`} download>Open the uploaded file</a>{plan.data.fileRead === false && " · The file could not be read, so check it yourself."}</p>
             {r && (
               <details style={{ marginTop: 10 }}><summary><b>Goal review</b></summary>
                 <ActionForm action={approvePlan} submit="Approve and send review">
                   <input type="hidden" name="user" value={u.id} /><input type="hidden" name="month" value={0} />
-                  {area("strengths", "What is good", r.strengths, `s-${u.id}`)}
-                  {area("work", "Areas to work on", r.work, `w-${u.id}`)}
-                  <div className="field"><label htmlFor={`e-${u.id}`}>Closing line</label><input id={`e-${u.id}`} name="encouragement" type="text" defaultValue={r.encouragement} /></div>
+                  <ReviewSections strengths={r.strengths} work={r.work} />
+                  <p className="rule" style={{ margin: "14px 0" }}>{r.encouragement}</p>
+                  <details style={{ marginBottom: 12 }}><summary className="link">Edit the wording</summary>
+                    <p className="sub">One line is one point. Change or delete as you like.</p>
+                    {area("strengths", "What is good", r.strengths, `s-${u.id}`)}
+                    {area("work", "Areas to work on", r.work, `w-${u.id}`)}
+                    <div className="field"><label htmlFor={`e-${u.id}`}>Closing line</label><input id={`e-${u.id}`} name="encouragement" type="text" defaultValue={r.encouragement} /></div>
+                  </details>
                   <div className="field"><label htmlFor={`n0-${u.id}`}>Your own note (optional)</label><textarea id={`n0-${u.id}`} name="note" rows={2} /></div>
                 </ActionForm>
               </details>
@@ -70,8 +77,12 @@ export default async function ApprovePage() {
                   <div className="field"><label htmlFor={`p-${u.id}`}>Personal recruits</label><input id={`p-${u.id}`} name="personal" type="text" inputMode="numeric" defaultValue={p.personal} /></div>
                   <div className="field"><label htmlFor={`t-${u.id}`}>Team recruits</label><input id={`t-${u.id}`} name="team" type="text" inputMode="numeric" defaultValue={p.team ?? ""} /></div>
                   <div className="field"><label htmlFor={`q-${u.id}`}>QPV</label><input id={`q-${u.id}`} name="qpv" type="text" inputMode="numeric" defaultValue={p.qpv ?? ""} /></div>
-                  {area("tasks", "What to do", p.tasks, `k-${u.id}`)}
-                  {area("weeks", "Week by week", p.weeks, `wk-${u.id}`)}
+                  <p><b>What to do</b></p><ul>{p.tasks.map((t) => <li key={t}>{t}</li>)}</ul>
+                  <p style={{ marginTop: 8 }}><b>Week by week</b></p><ul>{p.weeks.map((t) => <li key={t}>{t}</li>)}</ul>
+                  <details style={{ margin: "10px 0 12px" }}><summary className="link">Edit the wording</summary>
+                    {area("tasks", "What to do", p.tasks, `k-${u.id}`)}
+                    {area("weeks", "Week by week", p.weeks, `wk-${u.id}`)}
+                  </details>
                   <div className="field"><label htmlFor={`n-${u.id}`}>Your own note (optional)</label><textarea id={`n-${u.id}`} name="note" rows={2} /></div>
                 </ActionForm>
               </details>
