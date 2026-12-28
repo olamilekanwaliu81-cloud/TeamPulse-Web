@@ -2,7 +2,8 @@ import { RANKS } from "../rules";
 import { readFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { afterUpload, analyze, levelOf, monthPlan, num, targetsDone } from "./goals";
+import { afterUpload, analyze, approvalDue, goalMonth, levelOf, monthPlan, num, sendDay, targetsDone } from "./goals";
+import { goalsFromLines } from "./text";
 import { goalsFromPdf } from "./read";
 
 async function filled(file: string, values: Record<number, string>) {
@@ -101,5 +102,63 @@ describe("titles above Director", () => {
     const g = { levelNow: 4, levelWant: 7 };
     expect(analyze(g, "Ada", 4).work.join(" ")).toContain("3 Director legs and 20,000 group PV");
     expect(monthPlan(g, 4, 1).tasks.join(" ")).toContain("Build towards 1 Ruby Director");
+  });
+});
+
+describe("a freely written plan", () => {
+  const lines = [
+    "Month | Personal | Team recruits | QPV target",
+    "January | 0 | 2 | 1,500",
+    "February | 1 | 3 | 2,000",
+    "Quarter 1 | 2 | 5 | 2,000 by March",
+    "In 2027 I will help my team recruit 60.",
+    "Every week",
+    "• | One team meeting",
+    "Activity | Monthly target | Actual",
+    "New prospects identified | 50",
+  ];
+
+  it("uses the numbers and actions the person wrote", () => {
+    const g = goalsFromLines(lines);
+    expect(g.months?.[0]).toEqual({ personal: 0, team: 2, qpv: 1500 });
+    const jan = monthPlan(g, 5, 1);
+    expect(jan).toMatchObject({ personal: 0, team: 2, qpv: 1500, prospects: 50 });
+    expect(jan.tasks.join(" ")).toContain("One team meeting");
+  });
+
+  it("points out numbers that do not agree", () => {
+    const work = analyze(goalsFromLines(lines), "Ada", 5).work.join(" ");
+    expect(work).toContain("you wrote 60 for the year, but your months add up to 5");
+    expect(work).toContain("Quarter 1: the personal recruits row says 2, but its three months add up to 1");
+  });
+
+  it("carries part of a shortfall into the next month", () => {
+    const g = goalsFromLines(lines);
+    const feb = monthPlan(g, 5, 2, { personal: 0, team: 0, qpv: 1000, missed: "I kept procrastinating" });
+    expect(feb.team).toBe(4);
+    expect(feb.qpv).toBe(1500);
+    expect(feb.tasks.join(" ")).toContain("first action of the day");
+  });
+});
+
+describe("the goal month", () => {
+  it("turns over on the 15th", () => {
+    expect(goalMonth("2026-12-14")).toBe(0);
+    expect(goalMonth("2026-12-15")).toBe(1);
+    expect(goalMonth("2027-01-14")).toBe(1);
+    expect(goalMonth("2027-01-15")).toBe(2);
+    expect(goalMonth("2027-12-15")).toBe(0);
+  });
+
+  it("sends January on 30 December and later months on the 15th before", () => {
+    expect(sendDay(1)).toBe("2026-12-30");
+    expect(sendDay(2)).toBe("2027-01-15");
+    expect(sendDay(12)).toBe("2027-11-15");
+  });
+
+  it("reminds the leader before each send day", () => {
+    expect(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-05"].map(approvalDue)).toEqual([0, 1, 1, 0, 0]);
+    expect(["2027-01-12", "2027-01-13", "2027-01-15", "2027-01-16"].map(approvalDue)).toEqual([0, 2, 2, 0]);
+    expect(approvalDue("2027-12-14")).toBe(0);
   });
 });

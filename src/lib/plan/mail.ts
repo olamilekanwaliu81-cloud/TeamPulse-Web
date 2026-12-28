@@ -6,7 +6,8 @@ import { firstName } from "../rules";
 import { realToday } from "../clock";
 import { parseDay, dmyDay, ymd, type Day } from "../checkins";
 import { toUser, type User, type UserRow } from "../users";
-import { PLAN_YEAR, analyze, monthPlan, type Goals } from "./goals";
+import { MONTH_NAMES, PLAN_YEAR, approvalDue, goalMonth, sendDay, type Goals } from "./goals";
+import { markSent, teamMonthRows, waiting, type MonthBody, type ReviewBody } from "./months";
 
 /** Days the member is given to upload the plan after first downloading it. */
 export const DUE_DAYS = 2;
@@ -19,10 +20,10 @@ export const dueDay = (downloadedAt: Date): Day => addDay(realToday(downloadedAt
 const daysSince = (from: Date, today: Day) => Math.round((Date.parse(today + "T12:00:00Z") - Date.parse(realToday(from) + "T12:00:00Z")) / 86_400_000);
 
 /** Claims the right to send, sends, and gives the claim back if it did not go out so that it is tried again tomorrow. */
-async function sendOnce(u: User, kind: string, subject: string, html: string, ctaLabel: string): Promise<boolean> {
+async function sendOnce(u: User, kind: string, subject: string, html: string, ctaLabel: string, path = "/plan"): Promise<boolean> {
   const claim = await db()`insert into goal_mail (user_id, year, kind) values (${u.id}, ${PLAN_YEAR}, ${kind}) on conflict do nothing returning user_id`;
   if (!claim.length) return false;
-  const result = await sendMail({ to: u.email, name: u.name, teamId: u.teamId, subject, html: `<p>Hi ${esc(firstName(u.name))},</p>${html}`, ctaLabel, ctaUrl: `${appUrl()}/plan` });
+  const result = await sendMail({ to: u.email, name: u.name, teamId: u.teamId, subject, html: `<p>Hi ${esc(firstName(u.name))},</p>${html}`, ctaLabel, ctaUrl: `${appUrl()}${path}` });
   if (!notDelivered(result.status)) return true;
   await db()`delete from goal_mail where user_id = ${u.id} and year = ${PLAN_YEAR} and kind = ${kind}`;
   return false;
@@ -41,42 +42,74 @@ const REMINDERS: [subject: string, body: string][] = [
   [`Last reminder: your ${PLAN_YEAR} goals`, "<p>This is the last reminder about your plan. Upload your filled PDF, or a clear photo of it, today, so your monthly plan can be made for you.</p>"],
 ];
 
-export const sendSaved = (u: User, goals: Goals) => {
-  const a = analyze(goals, u.name, u.rank);
-  const list = (items: string[]) => `<ul>${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
-  return sendOnce(u, "saved", `Your ${PLAN_YEAR} goals are saved`,
-    `<p>Your goals are saved on your account.</p>${a.strengths.length ? `<p><b>What is good</b></p>${list(a.strengths)}` : ""}${a.work.length ? `<p><b>Work on these</b></p>${list(a.work)}` : ""}<p>${esc(a.encouragement)}</p>`, "See my plan");
-};
+export const sendSaved = (u: User) => sendOnce(u, "saved", `Your ${PLAN_YEAR} goals are saved`,
+  `<p>Your plan has arrived and is saved on your account.</p><p>Your team leader will go through your review and your monthly goal. You will get them by email once they are approved.</p>`, "See my plan");
 
-async function sendMonth(u: User, goals: Goals, month: number) {
-  const p = monthPlan(goals, u.rank, month);
-  const targets = [`${p.personal} personal recruit${p.personal === 1 ? "" : "s"}`, p.team ? `${p.team} team recruits` : "", p.qpv ? `${p.qpv.toLocaleString("en-US")} QPV` : ""].filter(Boolean).join(" · ");
-  return sendOnce(u, `m${String(month).padStart(2, "0")}`, `Your goal for ${p.name} ${PLAN_YEAR}`,
-    `<p><b>This is your goal for ${p.name}:</b> ${esc(targets)}</p><p><i>${esc(p.focus)}.</i></p>
-     <ul>${p.tasks.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><p>You can do this. Start today.</p>`, "See my 2027 plan");
+const items = (list: string[]) => `<ul>${list.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+const note = (x?: string) => (x ? `<p><b>From your team leader:</b> ${esc(x)}</p>` : "");
+
+/** Sends an approved review (month 0) or monthly goal, and records that it went. */
+export async function sendApproved(u: User, month: number, body: ReviewBody | MonthBody): Promise<boolean> {
+  let subject: string, html: string;
+  if (month === 0) {
+    const a = body as ReviewBody;
+    subject = `Your ${PLAN_YEAR} goal review`;
+    html = `${note(a.note)}${a.strengths.length ? `<p><b>What is good</b></p>${items(a.strengths)}` : ""}${a.work.length ? `<p><b>Work on these</b></p>${items(a.work)}` : ""}<p>${esc(a.encouragement)}</p>`;
+  } else {
+    const p = body as MonthBody;
+    const targets = [`${p.personal} personal recruit${p.personal === 1 ? "" : "s"}`, p.team ? `${p.team} team recruits` : "", p.qpv ? `${p.qpv.toLocaleString("en-US")} QPV` : ""].filter(Boolean).join(" · ");
+    subject = `Your goal for ${p.name} ${PLAN_YEAR}`;
+    html = `${note(p.note)}<p><b>This is your goal for ${p.name}:</b> ${esc(targets)}</p><p><i>${esc(p.focus)}.</i></p>
+      ${p.changes.length ? `<p><b>Adjusted after your report</b></p>${items(p.changes)}` : ""}<p><b>What to do</b></p>${items(p.tasks)}<p><b>Week by week</b></p>${items(p.weeks)}<p>You can do this. Start today.</p>`;
+  }
+  // Approving again is allowed (a new upload, or a correction), so this is not limited to once.
+  const result = await sendMail({ to: u.email, name: u.name, teamId: u.teamId, subject, html: `<p>Hi ${esc(firstName(u.name))},</p>${html}`, ctaLabel: "Open my 2027 plan", ctaUrl: `${appUrl()}/plan` });
+  if (notDelivered(result.status)) return false;
+  await markSent(u.id, month);
+  return true;
 }
 
+const pause = async () => { if (process.env.RESEND_API_KEY) await new Promise((done) => setTimeout(done, 600)); }; // Resend's rate limit
+
 /**
- * Part of the daily job. Reminds people who downloaded and have not uploaded, and during the plan year sends each
- * person who uploaded their plan for the current month. Safe to run twice.
+ * Part of the daily job. Reminds people who downloaded and have not uploaded; sends approved goals on their day;
+ * on the 10th asks members how the month went; before each send day tells leaders what waits for approval. Safe to run twice.
  */
-export async function runPlanJob(today: Day): Promise<{ reminders: number; monthly: number }> {
+export async function runPlanJob(today: Day): Promise<{ reminders: number; monthly: number; asked: number; leaders: number }> {
   const rows = await db()<(UserRow & { downloaded_at: Date | null; submitted_at: Date | null; data: Goals })[]>`
     select u.*, p.downloaded_at, p.submitted_at, p.data from goal_plans p join users u on u.id = p.user_id
     where p.year = ${PLAN_YEAR} and u.status = 'active'`;
-  const { y, m } = parseDay(today);
-  let reminders = 0, monthly = 0;
+  const { d } = parseDay(today);
+  const current = goalMonth(today);
+  let reminders = 0, monthly = 0, asked = 0, leaders = 0;
+  const teams = new Map<string, Awaited<ReturnType<typeof teamMonthRows>>>();
+  const pending = new Map<string, number>();
   for (const r of rows) {
     const u = toUser(r);
-    let sent = false;
-    if (!r.submitted_at && r.downloaded_at) {
-      const since = daysSince(r.downloaded_at, today);
-      const i = since - 1;
-      if (i >= 0 && i < REMINDERS.length && (sent = await sendOnce(u, `r${since}`, REMINDERS[i][0], REMINDERS[i][1], "Upload my plan"))) reminders++;
-    } else if (r.submitted_at && y === PLAN_YEAR) {
-      if ((sent = await sendMonth(u, r.data, m + 1))) monthly++;
+    if (!r.submitted_at) {
+      const since = r.downloaded_at ? daysSince(r.downloaded_at, today) : 0;
+      if (since >= 1 && since <= REMINDERS.length && (await sendOnce(u, `r${since}`, REMINDERS[since - 1][0], REMINDERS[since - 1][1], "Upload my plan"))) { reminders++; await pause(); }
+      continue;
     }
-    if (sent && process.env.RESEND_API_KEY) await new Promise((done) => setTimeout(done, 600)); // stay under Resend's rate limit
+    if (!teams.has(u.teamId)) teams.set(u.teamId, await teamMonthRows(u.teamId));
+    const mine = teams.get(u.teamId)!.get(u.id);
+    for (const row of mine?.values() ?? []) {
+      if (!row.body || !row.approvedAt || row.sentAt || (row.month > 0 && today < sendDay(row.month))) continue;
+      if (await sendApproved(u, row.month, row.body)) { monthly++; await pause(); }
+    }
+    if (current && d >= 10 && d < 15 && mine?.get(current)?.sentAt && !mine.get(current)?.report
+      && (await sendOnce(u, `ask${current}`, `How did ${MONTH_NAMES[current - 1]} go?`,
+        `<p>Tell us what you achieved in ${MONTH_NAMES[current - 1]} and what you did not. Your next monthly goal is adjusted from your answer, so please send it before the 13th.</p>`, "Send my report"))) { asked++; await pause(); }
+    const next = approvalDue(today);
+    if (next && (waiting(mine?.get(next), r.submitted_at) || waiting(mine?.get(0), r.submitted_at))) pending.set(u.teamId, (pending.get(u.teamId) ?? 0) + 1);
   }
-  return { reminders, monthly };
+  const month = approvalDue(today);
+  if (month) {
+    for (const [teamId, count] of pending) {
+      const [boss] = await db()<UserRow[]>`select * from users where team_id = ${teamId} and role = 'admin' and status = 'active' limit 1`;
+      if (boss && (await sendOnce(toUser(boss), `lead${month}`, `${MONTH_NAMES[month - 1]} goals are ready for your approval`,
+        `<p>${count} ${count === 1 ? "person is" : "people are"} waiting. Check each one and approve it, so it reaches them on ${month === 1 ? "30 December" : "the 15th"}.</p>`, "Review and approve", "/plan/approve"))) { leaders++; await pause(); }
+    }
+  }
+  return { reminders, monthly, asked, leaders };
 }

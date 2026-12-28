@@ -1,8 +1,17 @@
 // Reads the boxes of a filled planner. The planner's boxes are named f1 to f221, in page order.
 import { PDFDocument, PDFTextField } from "pdf-lib";
-import { levelOf, num, type Goals } from "./goals";
+import { hasGoals, levelOf, num, type Goals } from "./goals";
+import { linesFromPdf } from "./lines";
+import { goalsFromLines } from "./text";
 
+/** The planner's typed boxes first. A file without them (a Google Docs or Word export) is read as ordinary text. */
 export async function goalsFromPdf(bytes: Uint8Array): Promise<Goals> {
+  const boxes = await goalsFromBoxes(bytes);
+  if (hasGoals(boxes)) return boxes;
+  return goalsFromLines(await linesFromPdf(bytes));
+}
+
+async function goalsFromBoxes(bytes: Uint8Array): Promise<Goals> {
   let fields: Map<number, string>;
   try {
     const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
@@ -46,7 +55,7 @@ export function goalsFromFields(f: Map<number, string>): Goals {
   if (months.some((m) => m.personal !== undefined || m.team !== undefined || m.qpv !== undefined)) g.months = months;
   const quarters = [132, 135, 138, 141].map((i) => s(i) ?? "");
   if (quarters.some(Boolean)) g.quarters = quarters;
-  const develop = [142, 147, 152, 157, 162, 167].map((i) => s(i)).filter((v): v is string => !!v);
+  const develop = [142, 147, 152, 157, 162, 167].map((i) => s(i)).filter((v): v is string => !!v && !/^(no|none|nil)\b|\d{4}/i.test(v));
   if (develop.length) g.develop = develop;
   const channels = [172, 174, 176, 178, 180, 182].filter((i) => s(i)).length;
   if (channels) g.channels = channels;

@@ -5,7 +5,21 @@ export const PLAN_YEAR = 2027;
 export const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export type MonthTarget = { personal?: number; team?: number; qpv?: number };
+/** What a freely written plan says, in the person's own words. */
+export type Written = {
+  daily: string[]; weekly: string[]; team: string[];
+  monthly: { name: string; target: string }[];
+  channels: { name: string; what: string; when: string }[];
+  dated: { month: number; text: string }[];
+  leaders: { month: number; counts: { name: string; n: number }[]; earnings?: number }[];
+  quarterRows: { quarter: number; personal?: number; team?: number }[];
+  statedPersonal?: [number, number]; statedTeam?: number; distractions?: string;
+};
+
 export type Goals = {
+  written?: Written;
+  /** Which version of the file reader produced these, so older uploads are read again. */
+  readVersion?: number;
   levelNow?: number; levelWant?: number;
   why?: string; holdback?: string;
   avgEarnings?: number; avgQpv?: number;
@@ -33,7 +47,8 @@ export type Goals = {
 
 /** The section 3 answers typed on the page. */
 const TARGETS = ["levelNow", "levelWant", "goalTeam", "yearReal", "yearOnline", "targetsSaved"] as const;
-const FLAGS = ["fileRead", "targetsSaved"];
+const FLAGS = ["fileRead", "targetsSaved", "readVersion"];
+export const READ_VERSION = 2;
 
 export const targetsDone = (g: Goals) => !!g.targetsSaved || g.yearReal !== undefined || g.yearOnline !== undefined;
 
@@ -46,7 +61,7 @@ export const planRead = (g: Goals) => g.fileRead ?? Object.keys(g).some((k) => !
  */
 export function afterUpload(old: Goals, read: Goals): Goals {
   const kept = Object.fromEntries(TARGETS.filter((k) => old[k] !== undefined).map((k) => [k, old[k]])) as Goals;
-  const file: Goals = { ...read, fileRead: hasGoals(read) };
+  const file: Goals = { ...read, fileRead: hasGoals(read), readVersion: READ_VERSION };
   if (read.levelWant !== undefined) file.pdfLevelWant = read.levelWant;
   if (read.goalTeam !== undefined) file.pdfTeam = read.goalTeam;
   return targetsDone(old) ? { ...file, ...kept, targetsSaved: true } : { ...kept, ...file };
@@ -101,7 +116,7 @@ export function analyze(g: Goals, name: string, rank: number): Advice {
   const now = g.levelNow ?? rank, want = g.levelWant ?? now, e = effortFor(now);
 
   const read = planRead(g);
-  if (!read) work.push("We could not read answers from your uploaded file, so this review covers only your section 3 targets. Upload the planner filled in with Adobe Acrobat Reader and your whole plan will be reviewed. A photo or a flattened copy cannot be read.");
+  if (!read) work.push("We could not read your uploaded file, so this review covers only your section 3 targets. Upload a PDF with typed text (from Adobe Acrobat Reader, Google Docs or Word). A photo or a scan cannot be read.");
   if (g.pdfLevelWant !== undefined && g.levelWant !== undefined && g.pdfLevelWant !== g.levelWant)
     work.push(`Your file says ${rankName(g.pdfLevelWant)} and section 3 says ${rankName(g.levelWant)}. This review uses section 3: change it if the file is right.`);
   if (g.pdfTeam !== undefined && g.goalTeam !== undefined && g.pdfTeam !== g.goalTeam)
@@ -122,7 +137,8 @@ export function analyze(g: Goals, name: string, rank: number): Advice {
   if (!g.yearReal) work.push("Section 3 has no total for your real-life business. Add it if you have one.");
   if (!g.yearOnline) work.push("Section 3 has no online total. Add it if you earn online.");
 
-  if (read) {
+  if (read && g.written) reviewWritten(g, want, strengths, work);
+  else if (read) {
     if (g.why && g.why.length >= 15) strengths.push("You wrote down why you are building. Read it on the days you do not feel like working.");
     else work.push("Write a clear reason for building this business. A strong reason keeps you going when it is hard.");
 
@@ -187,11 +203,81 @@ export function analyze(g: Goals, name: string, rank: number): Advice {
   return { strengths, work, encouragement };
 }
 
+const list = (items: { name: string; n: number }[]) => items.filter((x) => x.n > 0).map((x) => `${n(x.n)} ${x.name}`).join(", ");
+const short = (x: string, max = 160) => (x.length > max ? x.slice(0, max).trimEnd() + "..." : x);
+
+/** The review of a freely written plan: what it already has, what is missing, and numbers that do not agree. */
+function reviewWritten(g: Goals, want: number, strengths: string[], work: string[]) {
+  const w = g.written!, months = g.months ?? [];
+  const sum = (k: "personal" | "team", from = 0, to = 12) => months.slice(from, to).reduce((t, m) => t + (m[k] ?? 0), 0);
+  const written = months.filter((m) => m.personal !== undefined || m.qpv !== undefined).length;
+  if (written) strengths.push(`You set targets for ${written} months: ${n(sum("personal"))} personal and ${n(sum("team"))} team recruits in the year.`);
+  else work.push("Write a target for every month: personal recruits, team recruits and QPV.");
+  if (g.avgEarnings !== undefined && g.goalEarnings !== undefined)
+    strengths.push(`You aim to grow your monthly earnings from ₦${n(g.avgEarnings)} to ₦${n(g.goalEarnings)}.`);
+  if (w.daily.length) strengths.push(`You fixed daily actions: ${short(w.daily.join("; "))}.`);
+  else work.push("Write what you will do every day: how many new people you speak to and follow up.");
+  if (w.weekly.length) strengths.push(`You have weekly actions: ${short(w.weekly.join("; "))}.`);
+  if (w.monthly.length) strengths.push("You set monthly activity targets, so you can measure yourself.");
+  if (w.channels.length) strengths.push(`You named ${w.channels.length} places to find new people.`);
+  else work.push("Write where you will find new people, and the date you will start in each place.");
+  if (g.why) strengths.push(`Your reason: "${short(g.why)}". Read it on the days you do not feel like working.`);
+  if (g.startHabits?.length) strengths.push(`Lessons you are taking into ${PLAN_YEAR}: ${short(g.startHabits.join("; "))}.`);
+  if (g.holdback) work.push(`You wrote that this held you back: "${short(g.holdback)}". Agree with your leader one thing you will do about it.`);
+  if (w.distractions) work.push(`Watch what takes your focus: ${short(w.distractions)}. Decide now what you will do when it comes.`);
+  if (g.commitment) strengths.push("You wrote your commitment. Keep it where you will see it.");
+
+  if (w.statedTeam !== undefined && written && sum("team") !== w.statedTeam)
+    work.push(`Check your team recruits: you wrote ${n(w.statedTeam)} for the year, but your months add up to ${n(sum("team"))}.`);
+  if (w.statedPersonal && written && (sum("personal") < w.statedPersonal[0] || sum("personal") > w.statedPersonal[1]))
+    work.push(`Check your personal recruits: you wrote ${w.statedPersonal.join(" to ")} for the year, but your months add up to ${n(sum("personal"))}.`);
+  for (const q of w.quarterRows) for (const k of ["personal", "team"] as const) {
+    const total = sum(k, (q.quarter - 1) * 3, q.quarter * 3);
+    if (written && q[k] !== undefined && q[k] !== total)
+      work.push(`Quarter ${q.quarter}: the ${k} recruits row says ${n(q[k]!)}, but its three months add up to ${n(total)}.`);
+  }
+  const rows = [...w.leaders].sort((a, b) => a.month - b.month);
+  for (let i = 1; i < rows.length; i++) for (const c of rows[i].counts) {
+    const before = rows[i - 1].counts.find((x) => x.name === c.name)?.n ?? 0;
+    if (c.n < before) work.push(`Your leader numbers are running totals, but ${c.name} drop from ${n(before)} in ${MONTH_NAMES[rows[i - 1].month - 1]} to ${n(c.n)} in ${MONTH_NAMES[rows[i].month - 1]}.`);
+  }
+  const need = RANKS[Math.min(want, RANKS.length - 1)].qpv;
+  if (g.goalQpv !== undefined && g.goalQpv < need) work.push(`Your December QPV (${n(g.goalQpv)}) is below the ${n(need)} that ${rankName(want)} needs.`);
+}
+
+/** The goal month people are in: a new one starts on the 15th, so 15 January opens February. 0 = before the plan year's January. */
+export function goalMonth(today: string): number {
+  const [y, m, d] = today.split("-").map(Number);
+  const month = d >= 15 ? m + 1 : m;
+  if (y === PLAN_YEAR - 1) return month === 13 ? 1 : 0;
+  return y === PLAN_YEAR && month <= 12 ? month : 0;
+}
+
+/** The day a month's goal goes out: the 15th of the month before. The first, January, goes on 30 December. */
+export const sendDay = (month: number): string => (month === 1 ? `${PLAN_YEAR - 1}-12-30` : new Date(Date.UTC(PLAN_YEAR, month - 2, 15)).toISOString().slice(0, 10));
+
+/** The month whose goal the leader should be reminded to approve today, or 0: before January's send day, and before each 15th. */
+export function approvalDue(today: string): number {
+  if (today >= `${PLAN_YEAR - 1}-12-29` && today < `${PLAN_YEAR}-01-13`) return today <= sendDay(1) ? 1 : 0;
+  const d = Number(today.slice(8, 10)), current = goalMonth(today);
+  if (!current || d < 13 || d > 15) return 0;
+  const month = d < 15 ? current + 1 : current;
+  return month >= 2 && month <= 12 ? month : 0;
+}
+
+/** What a member says happened in a month. */
+export type Report = { personal?: number; team?: number; qpv?: number; prospects?: number; done?: string; missed?: string };
+export type Targets = { personal?: number; team?: number; qpv?: number };
+
 export type MonthPlan = {
   month: number; name: string; focus: string;
   personal: number; team?: number; qpv?: number;
   prospects: number; presentations: number; followups: number;
   tasks: string[];
+  /** The month broken into four weeks. */
+  weeks: string[];
+  /** What was carried over or changed because of last month's report. */
+  changes: string[];
 };
 
 const FOCUS = ["Build the habit: daily prospecting, follow-up and your first recruits", "Build the team: train new people and pick future leaders", "Build leaders: give them responsibility and coach them", "Duplicate and finish: let your leaders run activities, then review the year"];
@@ -203,32 +289,108 @@ function ramp(g: Goals, month: number): number | undefined {
   return Math.round((from + ((g.goalQpv - from) * month) / 12) / 10) * 10;
 }
 
-/** What one month asks of this person. month is 1 to 12. Their own numbers come first; suggestions fill the gaps. */
-export function monthPlan(g: Goals, rank: number, month: number): MonthPlan {
-  const e = effortFor(g.levelNow ?? rank), own = g.months?.[month - 1] ?? {}, q = Math.floor((month - 1) / 3);
-  const personal = own.personal ?? g.recruitsPerMonth ?? e.recruits;
+function targetsFor(g: Goals, rank: number, month: number): Targets & { personal: number } {
+  const e = effortFor(g.levelNow ?? rank), own = g.months?.[month - 1] ?? {};
   const want = g.levelWant ?? Math.min((g.levelNow ?? rank) + 1, RANKS.length - 1);
-  const goalQpv = g.goalQpv ?? (RANKS[want].qpv || undefined);
-  const qpv = own.qpv ?? ramp({ ...g, goalQpv }, month);
-  const prospects = g.dailyProspects ? g.dailyProspects * WORK_DAYS : e.prospects;
+  return {
+    personal: own.personal ?? g.recruitsPerMonth ?? e.recruits,
+    team: own.team,
+    qpv: own.qpv ?? ramp({ ...g, goalQpv: g.goalQpv ?? (RANKS[want].qpv || undefined) }, month),
+  };
+}
+
+const startMonth = (when: string) => {
+  if (/once|after|when/i.test(when)) return 13;
+  const i = MONTH_NAMES.findIndex((m) => new RegExp(m, "i").test(when));
+  return i < 0 ? 1 : i + 1;
+};
+
+/**
+ * What one month asks of this person. month is 1 to 12. What they wrote comes first; suggestions fill the gaps and say
+ * so. `last` is what they reported for the month before: a shortfall is carried forward in smaller steps.
+ */
+export function monthPlan(g: Goals, rank: number, month: number, last?: Report & { target?: Targets }): MonthPlan {
+  const e = effortFor(g.levelNow ?? rank), q = Math.floor((month - 1) / 3), w = g.written;
+  const base = targetsFor(g, rank, month);
+  let { personal, team, qpv } = base;
+  const changes: string[] = [];
+  if (last && month > 1) {
+    const before = last.target ?? targetsFor(g, rank, month - 1), prev = MONTH_NAMES[month - 2];
+    // Half of what was missed comes into this month; the rest follows if it is still missing.
+    for (const k of ["personal", "team"] as const) {
+      const target = before[k], got = last[k];
+      if (target === undefined || got === undefined || got >= target) continue;
+      const extra = Math.ceil((target - got) / 2);
+      if (k === "personal") personal += extra; else team = (team ?? 0) + extra;
+      changes.push(`${prev}: ${n(got)} of ${n(target)} ${k} recruits. ${n(extra)} added to this month.`);
+    }
+    if (before.qpv !== undefined && last.qpv !== undefined && last.qpv < before.qpv && qpv !== undefined && qpv > last.qpv) {
+      const step = Math.round((last.qpv + qpv) / 2 / 10) * 10;
+      changes.push(`${prev}: ${n(last.qpv)} of ${n(before.qpv)} QPV. This month's step is ${n(step)} on the way to ${n(qpv)}.`);
+      qpv = step;
+    }
+    if (!changes.length) changes.push(`${prev} is on track. Keep the same rhythm.`);
+  }
+
+  const prospects = g.dailyProspects ? g.dailyProspects * WORK_DAYS : num(w?.monthly.find((x) => /prospect/i.test(x.name))?.target) ?? e.prospects;
+  const presentations = num(w?.monthly.find((x) => /presentation/i.test(x.name))?.target) ?? e.presentations;
   const followups = (g.dailyFollowups || 2) * WORK_DAYS;
+  const action = g.quarters?.[q]?.replace(/\s+/g, " ").trim();
   const people = g.develop?.length ? g.develop.slice(0, 6).join(", ") : "";
-  const action = g.quarters?.[q];
-  const tasks = [
-    "Do your personal points early: at least 100 PPV this month.",
-    `Recruit: bring in ${personal} new ${personal === 1 ? "person" : "people"} yourself${own.team ? `, and help your team bring in ${own.team}` : ""}.`,
-    `Prospect ${prospects} new people and give ${e.presentations} presentations.`,
-    `Follow up: go back to your prospects, about ${followups} follow-ups this month.`,
-    people ? `Work with your downline: sit with ${people}.` : "Work with your downline. If you do not have one yet, your first recruit starts it.",
-    "Duplicate: teach your team to prospect, present and follow up the way you do.",
-    "Help people already in your team who are not yet distributors to place their first order and become distributors.",
-    (g.quarterEarnings?.[q] ?? g.goalEarnings) != null ? `Focus on making money: every step this month should move you towards ₦${n((g.quarterEarnings?.[q] ?? g.goalEarnings)!)} a month${g.quarterEarnings?.[q] != null ? ` by the end of ${MONTH_NAMES[q * 3 + 2]}` : ""}. Earnings depend on your results.` : "Focus on making money: sell, serve your customers and count what you earn.",
-  ];
-  if (g.goalTeam) tasks.push(`Count your team at the end of the month. Your December target is ${n(g.goalTeam)} people.`);
+
+  const tasks = ["Do your personal points early: at least 100 PPV this month."];
+  const recruits = personal ? `bring in ${personal} new ${personal === 1 ? "person" : "people"} yourself` : "no personal recruits are planned";
+  const own = g.months?.[month - 1] ?? {};
+  const suggested = (mine: unknown) => (mine === undefined && !last ? " (suggested: your plan has no number for this month)" : "");
+  tasks.push(`Recruiting: ${recruits}${team ? `, and help your team bring in ${n(team)}` : ""}${suggested(own.personal ?? g.recruitsPerMonth)}.`);
+  if (qpv) tasks.push(`Reach ${n(qpv)} QPV this month${suggested(own.qpv)}.`);
+  for (const d of w?.dated.filter((x) => x.month === month) ?? []) tasks.push(`You promised for this month: ${d.text}`);
+  if (w?.monthly.length) tasks.push(`Your activity targets: ${w.monthly.map((x) => `${x.name.toLowerCase()} ${x.target}`).join("; ")}.`);
+  else tasks.push(`Prospect ${prospects} new people and give ${presentations} presentations${g.dailyProspects ? "" : " (suggested for your level)"}.`);
+  if (w?.daily.length) tasks.push(`Every day: ${w.daily.join("; ")}.`);
+  if (w?.weekly.length) tasks.push(`Every week: ${w.weekly.join("; ")}.`);
+  if (!w?.daily.length) tasks.push(`Follow up: go back to your prospects, about ${followups} follow-ups this month.`);
+  const open = w?.channels.filter((c) => startMonth(c.when) <= month) ?? [];
+  if (open.length) tasks.push(`Find new people through: ${open.map((c) => c.name.toLowerCase()).join(", ")}.`);
+  for (const c of w?.channels.filter((c) => startMonth(c.when) === month && /from|by/i.test(c.when)) ?? []) tasks.push(`Start this month: ${c.name} (${short(c.what, 120)}).`);
+  if (w?.team.length) {
+    const i = ((month - 1) * 2) % w.team.length;
+    tasks.push(`Build your team: ${[...new Set([w.team[i], w.team[(i + 1) % w.team.length]])].join("; ")}.`);
+  } else tasks.push(people ? `Work with your downline: sit with ${people}.` : "Work with your downline. If you do not have one yet, your first recruit starts it.");
+  tasks.push("Duplicate: teach your team to prospect, present and follow up the way you do.");
+  tasks.push("Help people already in your team who are not yet distributors to place their first order and become distributors.");
+  const leader = [...(w?.leaders ?? [])].sort((a, b) => a.month - b.month).find((x) => x.month >= month);
+  if (leader && list(leader.counts)) tasks.push(`By the end of ${MONTH_NAMES[leader.month - 1]} you want: ${list(leader.counts)}${leader.earnings ? `, and ₦${n(leader.earnings)} a month` : ""}.`);
+  const earn = g.quarterEarnings?.[q] ?? (leader?.earnings ? undefined : g.goalEarnings);
+  const by = g.quarterEarnings?.[q] != null ? ` by the end of ${MONTH_NAMES[q * 3 + 2]}` : "";
+  if (earn != null) tasks.push(`Focus on making money: every step this month should move you towards ₦${n(earn)} a month${by}. Earnings depend on your results.`);
+  else tasks.push("Focus on making money: sell, serve your customers and count what you earn.");
   const money = [g.yearReal ? `₦${n(Math.round(g.yearReal / 12))} from your real-life business` : "", g.yearOnline ? `$${n(Math.round(g.yearOnline / 12))} online` : ""].filter(Boolean).join(" and ");
   if (money) tasks.push(`To reach your total for the year, aim for about ${money} this month.`);
-  const title = RANKS[Math.min(want, RANKS.length - 1)];
-  if (title.need) tasks.push(`Build towards ${title.name}: ${title.need}.`);
-  if (action) tasks.push(`What you said you will do this quarter: ${action}`);
-  return { month, name: MONTH_NAMES[month - 1], focus: FOCUS[q], personal, team: own.team, qpv, prospects, presentations: e.presentations, followups, tasks };
+  if (g.goalTeam) tasks.push(`Count your team at the end of the month. Your December target is ${n(g.goalTeam)} people.`);
+  const want = g.levelWant;
+  const title = want === undefined ? undefined : RANKS[Math.min(want, RANKS.length - 1)];
+  if (title?.need) tasks.push(`Build towards ${title.name}: ${title.need}.`);
+  if (action) tasks.push(`What you said you will do this quarter: ${short(action, 300)}`);
+  if (last?.missed) tasks.push(`You said this was hard: "${short(last.missed)}". ${helpFor(last.missed)}`);
+
+  const each = (x: number) => Math.ceil(x / 4);
+  const weeks = [1, 2, 3, 4].map((i) => {
+    const bits = [`speak to about ${each(prospects)} new people`, `give ${each(presentations)} presentations`];
+    if (qpv) bits.push(`be at ${n(Math.round((qpv * i) / 4 / 10) * 10)} QPV by the end of the week`);
+    const first = i === 1 ? "Do your PPV and write your prospect list; " : i === 4 ? "Close every open follow-up and record your results; " : "";
+    return `Week ${i}: ${first}${bits.join(", ")}.`;
+  });
+  return { month, name: MONTH_NAMES[month - 1], focus: FOCUS[q], personal, team, qpv, prospects, presentations, followups, tasks, weeks, changes };
+}
+
+/** One practical next step for the difficulty a member described. */
+export function helpFor(text: string): string {
+  if (/post?p?on|procr?asti|delay|later|wait/i.test(text)) return "This month, do the first action of the day before you check your phone, and tell your leader when it is done.";
+  if (/money|fund|financ|transport|capital/i.test(text)) return "Plan your PPV and transport at the start of the month, and do not borrow to make volume. Talk to your leader early.";
+  if (/time|busy|work|school|job/i.test(text)) return "Fix one short slot each day for this business and protect it.";
+  if (/no result|reject|said no|tired|discourag|give up/i.test(text)) return "Count the actions you control, not only the results, and follow up with everyone once more.";
+  if (/family|health|sick/i.test(text)) return "Set a smaller daily number you can keep, and keep it every day.";
+  if (/prospect|recruit|downline|invite|talk/i.test(text)) return "Go out with your leader or sponsor twice this month and practise your invitation.";
+  return "Agree one small step about it with your leader this week.";
 }

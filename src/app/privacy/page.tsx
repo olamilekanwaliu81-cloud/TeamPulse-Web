@@ -8,7 +8,7 @@ export default function Privacy() {
     <main className="legal">
       <Brand />
       <h1>Privacy notice</h1>
-      <p className="sub">Last updated 27 December 2026. This explains what TeamPulse keeps about you, why, and what you can ask us to do. It is written to follow the Nigeria Data Protection Act 2023.</p>
+      <p className="sub">Last updated 28 December 2026. This explains what TeamPulse keeps about you, why, and what you can ask us to do. It is written to follow the Nigeria Data Protection Act 2023.</p>
 
       <h2>Who is responsible</h2>
       <p>TeamPulse is a private tool that one NeoLife team uses to run its monthly check-ins. Your team leader decides who is added and runs the team, so your leader is the person in charge of your information. TeamPulse is an independent tool and is not part of, or endorsed by, NeoLife International.</p>
@@ -19,6 +19,7 @@ export default function Privacy() {
         <li><b>What you add yourself:</b> phone number, city, short bio and profile photo. These are optional.</li>
         <li><b>Your monthly check-ins:</b> your answers about your plan, PPV, earnings, payment and sign-ups, and the PPV and QPV figures worked out from them.</li>
         <li><b>Your yearly growth plan:</b> the file you upload and the goals in it, including your money plan if you fill it. Your team leader and your upline can see it.</li>
+        <li><b>Your yearly plan:</b> the plan file you upload, the goals read from it, your monthly goals and what you report each month. You, your team leader and your upline can see your plan. It is read by our own software, not sent to an AI company.</li>
         <li><b>Messages:</b> what you and your team leader write to each other in TeamPulse. Inside TeamPulse only the two of you see them. The email that says a message is waiting does not include what it says.</li>
         <li><b>Team activity:</b> the team feed, the emails sent to you and when, and a record of important actions such as password resets, so mistakes can be traced.</li>
         <li><b>Your password:</b> only as a scrambled (hashed) value. Nobody, including your leader, can read it.</li>
