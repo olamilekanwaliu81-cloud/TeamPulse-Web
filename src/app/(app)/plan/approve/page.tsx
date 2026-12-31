@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { teamMembers } from "@/lib/users";
 import { realToday } from "@/lib/clock";
-import { MONTH_NAMES, PLAN_YEAR, SELF_APPROVE_RANK, canApprove, goalMonth } from "@/lib/plan/goals";
+import { MONTH_NAMES, PLAN_YEAR, SELF_APPROVE_RANK, canApprove, goalMonth, leaderLetter } from "@/lib/plan/goals";
 import { teamPlans } from "@/lib/plan/store";
 import { draftMonth, draftReview, ensureRead, teamMonthRows, waiting } from "@/lib/plan/months";
 import { approvePlan } from "@/app/actions/plan";
@@ -57,6 +57,13 @@ export default async function ApprovePage() {
               <details style={{ marginTop: 10 }}><summary><b>Goal review</b></summary>
                 <ActionForm action={approvePlan} submit="Approve and send review">
                   <input type="hidden" name="user" value={u.id} /><input type="hidden" name="month" value={0} />
+                  {u.id !== viewer.id && (
+                    <div className="field">
+                      <label htmlFor={`l-${u.id}`}>Your letter to {u.name}</label>
+                      <textarea id={`l-${u.id}`} name="letter" rows={16} defaultValue={leaderLetter(plan.data, u.name, u.rank, viewer)} />
+                      <p className="sub">Sent above the review. Change anything, such as the first line to “Dear Mr …”. Empty it to send the review alone.</p>
+                    </div>
+                  )}
                   <ReviewSections strengths={r.strengths} work={r.work} />
                   <p className="rule" style={{ margin: "14px 0" }}>{r.encouragement}</p>
                   <details style={{ marginBottom: 12 }}><summary className="link">Edit the wording</summary>

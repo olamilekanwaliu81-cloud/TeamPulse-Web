@@ -5,7 +5,7 @@ import { PLAN_YEAR, READ_VERSION, afterUpload, analyze, monthPlan, type Advice, 
 import { goalsFromPdf } from "./read";
 import { planFile, saveTargets, type Plan } from "./store";
 
-export type ReviewBody = Advice & { note?: string };
+export type ReviewBody = Advice & { note?: string; letter?: string };
 export type MonthBody = MonthPlan & { note?: string };
 export type MonthRow = { userId: string; month: number; body: ReviewBody | MonthBody | null; approvedAt: Date | null; sentAt: Date | null; report: Report | null; reportedAt: Date | null };
 type Row = { user_id: string; month: number; body: ReviewBody | MonthBody | null; approved_at: Date | null; sent_at: Date | null; report: Report | null; reported_at: Date | null };

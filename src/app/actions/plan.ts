@@ -81,7 +81,8 @@ export async function approvePlan(_: FormState, f: FormData): Promise<FormState>
   const note = String(f.get("note") ?? "").trim().slice(0, 600) || undefined;
   let body: ReviewBody | MonthBody;
   if (month === 0) {
-    body = { strengths: lines("strengths"), work: lines("work"), encouragement: String(f.get("encouragement") ?? "").trim().slice(0, 600), note };
+    const letter = String(f.get("letter") ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 5000) || undefined;
+    body = { letter, strengths: lines("strengths"), work: lines("work"), encouragement: String(f.get("encouragement") ?? "").trim().slice(0, 600), note };
   } else {
     const draft = draftMonth(u, plan.data, await monthsOf(u.id), month);
     const count = (k: string, was: number | undefined) => { const v = String(f.get(k) ?? "").trim(); return v ? (num(v) ?? was) : undefined; };

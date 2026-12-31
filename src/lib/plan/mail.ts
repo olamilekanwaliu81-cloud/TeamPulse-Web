@@ -52,9 +52,12 @@ const part = (title: string, points: string[]) => (points.length ? `<h2 style="f
 /** Sends an approved review (month 0) or monthly goal, and records that it went. */
 export async function sendApproved(u: User, month: number, body: ReviewBody | MonthBody): Promise<boolean> {
   let subject: string, html: string;
+  let greeting = `<p>Hi ${esc(firstName(u.name))},</p>`;
   if (month === 0) {
     const a = body as ReviewBody;
     subject = `Your ${PLAN_YEAR} goal review`;
+    // The leader's letter carries its own greeting.
+    if (a.letter) greeting = a.letter.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
     html = `${note(a.note)}${part("What is good", a.strengths)}${part("Areas to work on", a.work)}<p style="margin-top:22px">${esc(a.encouragement)}</p>`;
   } else {
     const p = body as MonthBody;
@@ -65,7 +68,7 @@ export async function sendApproved(u: User, month: number, body: ReviewBody | Mo
       ${p.changes.length ? `<p><b>Adjusted after your report</b></p>${items(p.changes)}` : ""}<p><b>What to do</b></p>${items(p.tasks)}<p><b>Week by week</b></p>${items(p.weeks)}<p>You can do this. Start today.</p>`;
   }
   // Approving again is allowed (a new upload, or a correction), so this is not limited to once.
-  const result = await sendMail({ to: u.email, name: u.name, teamId: u.teamId, subject, html: `<p>Hi ${esc(firstName(u.name))},</p>${html}`, ctaLabel: "Open my 2027 plan", ctaUrl: `${appUrl()}/plan` });
+  const result = await sendMail({ to: u.email, name: u.name, teamId: u.teamId, subject, html: `${greeting}${html}`, ctaLabel: "Open my 2027 plan", ctaUrl: `${appUrl()}/plan` });
   if (notDelivered(result.status)) return false;
   await markSent(u.id, month);
   return true;

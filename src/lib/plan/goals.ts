@@ -228,6 +228,40 @@ export function analyze(g: Goals, name: string, rank: number): Advice {
   return { strengths, work, encouragement };
 }
 
+/** What a letter calls the areas a review found wanting, by the heading they fall under. */
+const AREAS: Record<string, string> = {
+  "Your targets": "clear targets", "Money": "income generation", "Daily and weekly actions": "consistency",
+  "Your team and leaders": "personal sponsoring, leadership development and duplication", "Your reason and habits": "your habits",
+};
+
+/**
+ * The leader's own letter to a member, drafted from their rank and goal for the leader to change before sending.
+ * The first line is the greeting. It claims no achievement beyond the rank on record.
+ */
+export function leaderLetter(g: Goals, name: string, rank: number, leader: { name: string; rank: number }): string {
+  const now = g.levelNow ?? rank, want = g.levelWant ?? now;
+  const still = "I believe there is still much more you can achieve personally and with your team.";
+  const reached = now >= 4 ? `Becoming ${rankName(now)} is a significant achievement. It shows that you have the capacity to build and develop leaders. However, ${still}`
+    : now >= 1 ? `Reaching ${rankName(now)} is a real achievement. It shows that you can grow this business. However, ${still}`
+    : "You are at the start of your journey, and what you build in 2027 can change a great deal for you.";
+  const aims = [want > now ? `reach ${rankName(want)}` : "", g.goalTeam ? `have ${n(g.goalTeam)} people in your team` : ""].filter(Boolean).join(" and ");
+  const found = [...new Set(sections(analyze(g, name, rank).work).map((s) => AREAS[s.title]).filter(Boolean))];
+  const areas = found.length ? found.join(", ") : "personal sponsoring, income generation, team production, leadership development, duplication or consistency";
+  return [
+    `Dear ${name.trim()},`,
+    "As we prepare for 2027, I want you to reflect on your business, how far you have come and what you are still capable of achieving.",
+    reached,
+    `I have looked at your goal for 2027.${aims ? ` You want to ${aims}.` : ""} I want you to be intentional about making it work. Take time to identify what has been limiting your personal and team growth. From your plan, look especially at: ${areas}. Develop a practical plan to address these areas. If your goal needs adjusting after this, adjust it and upload it again.`,
+    "Work closely with me and your overall team leader. Be open to guidance, communicate your challenges and be intentional about implementing what you learn.",
+    "Regardless of what you have achieved in the past, continue to build your personal business, develop new leaders and strengthen your existing team.",
+    "I believe in you and what you can achieve. But it is equally important that you believe in yourself and translate that belief into consistent action.",
+    "The business is working, and I believe there is still much more you can achieve through it when you put in the necessary work.",
+    "Let 2027 be a year of renewed commitment, greater productivity and significant progress in your business.",
+    "I look forward to seeing what you will achieve.",
+    `${leader.name.trim()}\n${rankName(leader.rank)}`,
+  ].join("\n\n");
+}
+
 const list = (items: { name: string; n: number }[]) => items.filter((x) => x.n > 0).map((x) => `${n(x.n)} ${x.name}`).join(", ");
 const short = (x: string, max = 160) => (x.length > max ? x.slice(0, max).trimEnd() + "..." : x);
 

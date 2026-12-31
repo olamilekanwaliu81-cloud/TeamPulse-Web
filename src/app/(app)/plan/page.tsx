@@ -30,6 +30,7 @@ function Review({ r }: { r: ReviewBody }) {
     <section className="card" style={card}>
       <h3>Goal review</h3>
       <p className="sub">From your uploaded plan and your section 3 targets.</p>
+      {r.letter && <p style={{ whiteSpace: "pre-line", lineHeight: 1.6, marginTop: 12 }}>{r.letter}</p>}
       {r.note && <p className="notice">{r.note}</p>}
       <ReviewSections strengths={r.strengths} work={r.work} />
       <p className="rule" style={{ marginTop: 12 }}>{r.encouragement}</p>

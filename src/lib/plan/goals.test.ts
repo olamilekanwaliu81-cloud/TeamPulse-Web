@@ -2,7 +2,7 @@ import { RANKS } from "../rules";
 import { readFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { afterUpload, analyze, approvalDue, canApprove, sections, goalMonth, levelOf, monthPlan, num, sendDay, targetsDone } from "./goals";
+import { afterUpload, analyze, approvalDue, canApprove, sections, goalMonth, levelOf, leaderLetter, monthPlan, num, sendDay, targetsDone } from "./goals";
 import { goalsFromLines } from "./text";
 import { goalsFromPdf } from "./read";
 
@@ -175,5 +175,18 @@ describe("approval and layout", () => {
     const points = ["You wrote down why you are building.", "You aim to grow your monthly earnings from ₦1 to ₦2.", "You have a clear target: Director.", "Your daily prospecting number reaches it.", "Your leaders goal: 2.", "Something typed by hand"];
     expect(sections(points).map((s) => s.title)).toEqual(["Your targets", "Money", "Daily and weekly actions", "Your team and leaders", "Your reason and habits", "Also"]);
     expect(sections(points).flatMap((s) => s.points)).toHaveLength(points.length);
+  });
+});
+
+describe("the leader's letter", () => {
+  const letter = leaderLetter({ levelNow: 2, levelWant: 4, goalTeam: 40 }, "Ridwan Bello", 2, { name: "Ada Obi", rank: 5 });
+  it("greets the member, names their rank and aim, and is signed by the leader", () => {
+    expect(letter.startsWith("Dear Ridwan Bello,")).toBe(true);
+    expect(letter).toContain("Reaching Senior Manager is a real achievement");
+    expect(letter).toContain("You want to reach Director and have 40 people in your team.");
+    expect(letter.endsWith("Ada Obi\nEmerald Director")).toBe(true);
+  });
+  it("claims no achievement for a new distributor", () => {
+    expect(leaderLetter({}, "New Person", 0, { name: "Ada Obi", rank: 5 })).not.toContain("achievement. It shows");
   });
 });
