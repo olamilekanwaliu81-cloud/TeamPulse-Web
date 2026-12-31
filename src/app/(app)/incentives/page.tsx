@@ -12,6 +12,16 @@ export const metadata = { title: "Incentives" };
 
 const card = { marginTop: 16, maxWidth: 760 };
 
+// The leader's own NeoLife pages. Links only: NeoLife asks for the password on its own site, and TeamPulse never holds it.
+const Z = "https://s3.us-east-1.amazonaws.com/static.gnld.com/za/page/common/pdflib";
+const NEOLIFE = [
+  ["My NeoLife website", "https://shopneolife.com/waliuolamilekan"],
+  ["My back office", "https://myoffice.neolife.com/"],
+  ["Resource library", "https://myoffice.neolife.com/resources/resourcelist"],
+  ["Compensation plan", `${Z}/marketing/2026/CompensationPlan_en.pdf`],
+  ["2026 incentives book", `${Z}/incentives/2026/IncentivesBook_ENG_2026_WA.pdf`],
+];
+
 export default async function Incentives() {
   // Only the team leader sees this page. Members get the emails the leader sends, nothing on the site.
   const u = await requireAdmin();
@@ -30,8 +40,13 @@ export default async function Incentives() {
       <div className="head"><div><h2>NeoLife incentives</h2><p className="sub" style={{ margin: "2px 0 0" }}>Every title has its own email, with only its own next reward. Nothing is sent until you press Send.</p></div></div>
       {dates}
       <section className="card" style={card}>
+        <h3>My NeoLife</h3>
+        <p className="sub">Only you see this. You sign in on NeoLife&apos;s own page.</p>
+        <ul>{NEOLIFE.map(([label, href]) => <li key={href} style={{ margin: "6px 0" }}><a href={href} target="_blank" rel="noreferrer">{label}</a></li>)}</ul>
+      </section>
+      <section className="card" style={card}>
         <h3>My title</h3>
-        <p className="sub">Choose your own NeoLife title, so you receive the email for it.</p>
+        <p className="sub">Choose your NeoLife title, not this month&apos;s status, so you receive the email for it.</p>
         <ActionForm action={setMyTitle} submit="Save my title" secondary>
           <div className="field"><label htmlFor="my-rank">Title</label>
             <select id="my-rank" name="rank" key={u.rank} defaultValue={u.rank}>{RANKS.map((r, i) => <option key={r.name} value={i}>{r.name}</option>)}</select></div>
