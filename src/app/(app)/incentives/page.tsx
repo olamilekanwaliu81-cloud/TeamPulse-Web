@@ -7,20 +7,12 @@ import { realToday } from "@/lib/clock";
 import { sendIncentive, setMyTitle, testIncentive } from "@/app/actions/incentives";
 import { ActionForm } from "@/components/ActionForm";
 import { OfferList } from "@/components/OfferList";
+import { NEOLIFE_DOCS, NEOLIFE_SITES } from "@/lib/neolife";
+import Link from "next/link";
 
 export const metadata = { title: "Incentives" };
 
 const card = { marginTop: 16, maxWidth: 760 };
-
-// The leader's own NeoLife pages. Links only: NeoLife asks for the password on its own site, and TeamPulse never holds it.
-const Z = "https://s3.us-east-1.amazonaws.com/static.gnld.com/za/page/common/pdflib";
-const NEOLIFE = [
-  ["My NeoLife website", "https://shopneolife.com/waliuolamilekan"],
-  ["My back office", "https://myoffice.neolife.com/"],
-  ["Resource library", "https://myoffice.neolife.com/resources/resourcelist"],
-  ["Compensation plan", `${Z}/marketing/2026/CompensationPlan_en.pdf`],
-  ["2026 incentives book", `${Z}/incentives/2026/IncentivesBook_ENG_2026_WA.pdf`],
-];
 
 export default async function Incentives() {
   // Only the team leader sees this page. Members get the emails the leader sends, nothing on the site.
@@ -41,8 +33,11 @@ export default async function Incentives() {
       {dates}
       <section className="card" style={card}>
         <h3>My NeoLife</h3>
-        <p className="sub">Only you see this. You sign in on NeoLife&apos;s own page.</p>
-        <ul>{NEOLIFE.map(([label, href]) => <li key={href} style={{ margin: "6px 0" }}><a href={href} target="_blank" rel="noreferrer">{label}</a></li>)}</ul>
+        <p className="sub">Only you see this. The documents open here. NeoLife&apos;s own pages do not allow that, so they open in this tab and Back returns you.</p>
+        <ul>
+          {Object.entries(NEOLIFE_DOCS).map(([key, d]) => <li key={key} style={{ margin: "6px 0" }}><Link href={`/incentives/${key}`}>{d.label}</Link></li>)}
+          {NEOLIFE_SITES.map(([label, href]) => <li key={href} style={{ margin: "6px 0" }}><a href={href}>{label}</a></li>)}
+        </ul>
       </section>
       <section className="card" style={card}>
         <h3>My title</h3>
