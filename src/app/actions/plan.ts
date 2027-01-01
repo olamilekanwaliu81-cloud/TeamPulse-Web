@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { afterUpload, canApprove, goalMonth, levelOf, num, sendDay, targetsDone, type Goals, type Report, hasGoals } from "@/lib/plan/goals";
 import { goalsFromPdf } from "@/lib/plan/read";
+import { typeOf } from "@/lib/plan/file-type";
 import { planOf, savePlan, saveTargets } from "@/lib/plan/store";
 import { sendApproved, sendSaved } from "@/lib/plan/mail";
 import { draftMonth, monthsOf, saveApproved, saveReport, type MonthBody, type ReviewBody } from "@/lib/plan/months";
@@ -14,14 +15,6 @@ import { realToday } from "@/lib/clock";
 import type { FormState } from "./auth";
 
 const MAX_BYTES = 4 * 1024 * 1024;
-
-/** The real type of the file, from its first bytes. The name and the browser's label are not trusted. */
-function typeOf(b: Buffer): string | null {
-  if (b.subarray(0, 5).toString() === "%PDF-") return "application/pdf";
-  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
-  if (b.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) return "image/png";
-  return null;
-}
 
 export async function uploadPlan(_: FormState, f: FormData): Promise<FormState> {
   const u = await requireUser();

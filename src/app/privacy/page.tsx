@@ -8,7 +8,7 @@ export default function Privacy() {
     <main className="legal">
       <Brand />
       <h1>Privacy notice</h1>
-      <p className="sub">Last updated 28 December 2026. This explains what TeamPulse keeps about you, why, and what you can ask us to do. It is written to follow the Nigeria Data Protection Act 2023.</p>
+      <p className="sub">Last updated 1 January 2027. This explains what TeamPulse keeps about you, why, and what you can ask us to do. It is written to follow the Nigeria Data Protection Act 2023.</p>
 
       <h2>Who is responsible</h2>
       <p>TeamPulse is a private tool that one NeoLife team uses to run its monthly check-ins. Your team leader decides who is added and runs the team, so your leader is the person in charge of your information. TeamPulse is an independent tool and is not part of, or endorsed by, NeoLife International.</p>
@@ -20,6 +20,7 @@ export default function Privacy() {
         <li><b>Your monthly check-ins:</b> your answers about your plan, PPV, earnings, payment and sign-ups, and the PPV and QPV figures worked out from them.</li>
         <li><b>Your yearly growth plan:</b> the file you upload and the goals in it, including your money plan if you fill it. Your team leader and your upline can see it.</li>
         <li><b>Your yearly plan:</b> the plan file you upload, the goals read from it, your monthly goals and what you report each month. You, your team leader and your upline can see your plan. It is read by our own software, not sent to an AI company.</li>
+        <li><b>A goal you send your leader directly:</b> if you send your goal outside TeamPulse, for example by WhatsApp or email, your leader may add its text here to write you a letter of advice. We keep the text, your leader&apos;s notes and the letter, and only your leader sees them. To help write the letter, your leader may paste the text into an AI chat service such as Claude or ChatGPT. TeamPulse first takes out your name, email address, phone number and NeoLife ID where it finds them. The AI company then handles that text under its own terms. Tell your leader if you do not want this.</li>
         <li><b>Messages:</b> what you and your team leader write to each other in TeamPulse. Inside TeamPulse only the two of you see them. The email that says a message is waiting does not include what it says.</li>
         <li><b>Team activity:</b> the team feed, the emails sent to you and when, and a record of important actions such as password resets, so mistakes can be traced.</li>
         <li><b>Your password:</b> only as a scrambled (hashed) value. Nobody, including your leader, can read it.</li>
@@ -33,7 +34,7 @@ export default function Privacy() {
         <li>You see your own information.</li>
         <li>Your team leader sees everyone on the team. Senior Managers and above see their own downline only.</li>
         <li>Other members of the team see your name, title and photo in the feed and tree.</li>
-        <li>Three services help us run the site and handle data for us: Supabase (database), Vercel (hosting) and Resend (email). They may store data outside Nigeria. We share nothing else with anyone unless the law requires it.</li>
+        <li>Three services help us run the site and handle data for us: Supabase (database), Vercel (hosting) and Resend (email). They may store data outside Nigeria. Apart from the goal text described above, we share nothing else with anyone unless the law requires it.</li>
       </ul>
 
       <h2>Email tracking</h2>
