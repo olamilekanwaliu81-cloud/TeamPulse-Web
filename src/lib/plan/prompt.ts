@@ -3,6 +3,7 @@
 import { RANKS, rankName } from "../rules";
 import { esc } from "../emails";
 import { PLAN_YEAR, effortFor } from "./goals";
+import { figuresText, type Figures } from "./report";
 
 export const NOTES_MARK = "=== NOTES FOR THE LEADER ===";
 export const LETTER_MARK = "=== LETTER ===";
@@ -11,7 +12,7 @@ const NAME = "[NAME]";
 const PROMPT_ONLY = "HOW TO THINK (do this before you write)";
 export const MAX_GOAL = 60_000;
 
-export type Brief = { name: string; rankNow: number; rankWant: number | null; notes: string | null; goalText: string };
+export type Brief = { name: string; rankNow: number; rankWant: number | null; notes: string | null; goalText: string; figures?: Figures | null };
 
 const regexSafe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -46,7 +47,7 @@ ABOUT THE PERSON
 - Call them ${NAME}. I removed their real name on purpose. Write ${NAME} exactly like that wherever the name belongs.
 - Title now: ${rankName(b.rankNow)}
 - Title they want by December ${PLAN_YEAR}: ${b.rankWant === null ? "take it from their goal; if it is not there, say so" : rankName(b.rankWant)}
-${b.notes?.trim() ? `- What I know about them: ${withoutDetails(b.notes.trim(), b.name)}\n` : ""}
+${b.notes?.trim() ? `- What I know about them: ${withoutDetails(b.notes.trim(), b.name)}\n` : ""}${b.figures ? `\n${figuresText(b.figures)}\n` : ""}
 FACTS ABOUT THE BUSINESS (NeoLife Africa plan; use these, never figures from another country)
 - PV is the point value of products. PPV is a person's own points for the month. QPV is their own points plus their group's, down to the next Qualified Director.
 - Everyone needs at least 100 PPV every month to earn bonuses.
@@ -67,7 +68,7 @@ ${PROMPT_ONLY}
 6. Ask what this person needs to understand about the business that their goal shows they have missed.
 
 RULES
-- Use only what is in the goal and the facts above. Never invent an achievement, a number, a name or a story. If something is missing, say it is missing.
+- Use only what is in the goal, the figures and the facts above. Never invent an achievement, a number, a name or a story. If something is missing, say it is missing.
 - Be specific to this person. Mention their own words, numbers and plans. If a sentence could be sent to anybody, rewrite it or remove it.
 - Every piece of advice must say what to do, how much or how often, and by when.
 - If you suggest a number that is not in their goal, call it a suggestion.
