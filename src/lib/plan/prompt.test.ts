@@ -61,3 +61,11 @@ it("reads planner boxes beside their labels and shows what was left blank", asyn
   expect(lines).toContain("Level I want by December 2027: | Director");
   expect(lines).toContain("January | 1 | (blank) | 400 | (blank) | (blank)");
 });
+
+describe("a senior leader", () => {
+  it("is asked for an update, not to come and meet", () => {
+    const rule = /Do not ask them to come and meet me/;
+    expect(expertPrompt(brief, "2 January 2027")).not.toMatch(rule);
+    expect(expertPrompt({ ...brief, rankNow: 7 }, "2 January 2027")).toMatch(rule);
+  });
+});
