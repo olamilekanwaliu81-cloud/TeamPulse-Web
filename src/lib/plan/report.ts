@@ -23,7 +23,9 @@ function readRows(rows: string[][]): Row[] {
   const head = rows.findIndex((r) => r.includes("First Name") && r.includes("QPV"));
   if (head < 0) throw new Error("This is not the Sales Performance Report. In NeoLife, open that report and press Export to Excel.");
   const at = (name: string) => rows[head].findIndex((h) => h.toLowerCase() === name.toLowerCase());
-  const cols = ["Lvl", "First Name", "Last Name", "Upline QDR", "Title", "Status", "PV", "QPV", "GPV", "ID"].map(at);
+  // The exported file says "Upline QDR ID" where the screen says "Upline QDR".
+  const upline = at("Upline QDR ID") >= 0 ? "Upline QDR ID" : "Upline QDR";
+  const cols = ["Lvl", "First Name", "Last Name", upline, "Title", "Status", "PV", "QPV", "GPV", "ID"].map(at);
   if (cols.includes(-1)) throw new Error("Some columns are missing from that file. Export the report again without removing any column.");
   return rows.slice(head + 1).map((r) => {
     const [level, first, last, upline, title, status, pv, qpv, gpv, id] = cols.map((c) => r[c] ?? "");

@@ -17,7 +17,7 @@ function xlsx(rows: (string | number)[][]): Buffer {
   return Buffer.concat([local, name, data, central, name, end]);
 }
 
-const HEAD = ["Lvl", "First Name", "Last Name", "Upline QDR", "Title", "Status", "PV", "QPV", "GPV", "Legs", "ID"];
+const HEAD = ["Lvl", "First Name", "Last Name", "Upline QDR ID", "Title", "Status", "PV", "QPV", "GPV", "Legs", "ID"];
 const id = (x: number) => `063-${String(9000000 + x)}`;
 // [level, first name, upline, title, PV, QPV, GPV, ID]
 const team: [number | string, string, number, string, number, number, number, number][] = [
